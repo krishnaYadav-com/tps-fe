@@ -3,12 +3,23 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
+import { ThemeProvider } from "@mui/material/styles";
+import CssBaseline from "@mui/material/CssBaseline";
+import brandTheme from "./theme";
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
-  <React.StrictMode>
+
+  <ThemeProvider theme={brandTheme}>
+    <CssBaseline />
+
+    {/* Keep all your existing providers and components here */}
+    <React.StrictMode>
     <App />
   </React.StrictMode>
+
+</ThemeProvider>
+  
 );
 
 // If you want to start measuring performance in your app, pass a function

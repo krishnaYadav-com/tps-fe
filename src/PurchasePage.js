@@ -1,5 +1,6 @@
+
 import React from "react";
-import axios from "axios";
+import api from "./services/api";
 
 import {
     Card,
@@ -22,47 +23,27 @@ class PurchasePage extends React.Component {
         super(props);
 
         this.state = {
-
             loading: true,
-
             error: "",
-
             step: 1,
 
             purchaseData: {
-
                 transactionId: null,
-
                 transactionNo: "",
-
                 transactionDate: "",
-
                 transactionType: "PURCHASE",
-
                 paymentTerms: "",
-
                 paymentDueDate: null,
-
                 deliveryMode: "",
-
                 deliveryPaymentTerms: "",
-
                 poDetails: "",
-
                 poNumber: "",
-
                 poDate: "",
-
                 supplier: null,
-
                 items: [],
-
                 subtotal: 0,
-
                 gstAmount: 0,
-
                 totalAmount: 0
-
             }
         };
     }
@@ -70,10 +51,9 @@ class PurchasePage extends React.Component {
 
     getTransactionIdFromUrl = () => {
 
-        const parts =
-            window.location.pathname
-                .split("/")
-                .filter(Boolean);
+        const parts = window.location.pathname
+            .split("/")
+            .filter(Boolean);
 
         return parts[parts.length - 1];
     };
@@ -81,15 +61,12 @@ class PurchasePage extends React.Component {
 
     componentDidMount() {
 
-        const transactionId =
-            this.getTransactionIdFromUrl();
+        const transactionId = this.getTransactionIdFromUrl();
 
         if (!transactionId) {
-
             this.setState({
                 loading: false,
-                error:
-                    "Transaction ID is missing."
+                error: "Transaction ID is missing."
             });
 
             return;
@@ -106,10 +83,7 @@ class PurchasePage extends React.Component {
             error: ""
         });
 
-
-        axios.get(
-            `http://localhost:8080/purchase/claim/${transactionId}`
-        )
+        api.get(`/purchase/claim/${transactionId}`)
             .then((response) => {
 
                 console.log(
@@ -117,74 +91,42 @@ class PurchasePage extends React.Component {
                     response.data
                 );
 
+                const data = response.data;
 
-                const data =
-                    response.data;
-
-
-                const transaction =
-                    data.transaction || data;
-
+                const transaction = data.transaction || data;
 
                 const details =
                     data.details ||
                     data.items ||
                     [];
 
-
                 const supplier =
                     data.party ||
                     data.supplier ||
                     null;
 
+                const items = details.map((detail) => {
 
-                const items =
-                    details.map((detail) => {
-
-                        return {
-
-                            itemCode:
-                                detail.itemCode,
-
-                            itemName:
-                                detail.itemName,
-
-                            unitOfMeasure:
-                                detail.unitOfMeasure,
-
-                            hsn:
-                                detail.hsn,
-
-                            quantity:
-                                detail.quantity,
-
-                            rate:
-                                detail.rate,
-
-                            gstPer:
-                                detail.gstPer,
-
-                            subAmount:
-                                detail.subAmount,
-
-                            taxAmount:
-                                detail.taxAmount,
-
-                            inclusiveAmount:
-                                detail.inclusiveAmount
-
-                        };
-                    });
-
+                    return {
+                        itemCode: detail.itemCode,
+                        itemName: detail.itemName,
+                        unitOfMeasure: detail.unitOfMeasure,
+                        hsn: detail.hsn,
+                        quantity: detail.quantity,
+                        rate: detail.rate,
+                        gstPer: detail.gstPer,
+                        subAmount: detail.subAmount,
+                        taxAmount: detail.taxAmount,
+                        inclusiveAmount: detail.inclusiveAmount
+                    };
+                });
 
                 this.setState({
 
                     loading: false,
-
                     error: "",
 
-                    step:
-                        transaction.currentStep || 1,
+                    step: transaction.currentStep || 1,
 
                     purchaseData: {
 
@@ -198,23 +140,19 @@ class PurchasePage extends React.Component {
                             transaction.transactionDate || "",
 
                         transactionType:
-                            transaction.transactionType ||
-                            "PURCHASE",
+                            transaction.transactionType || "PURCHASE",
 
                         paymentTerms:
                             transaction.paymentTerms || "",
 
                         paymentDueDate:
-                            transaction.paymentDueDate ||
-                            null,
+                            transaction.paymentDueDate || null,
 
                         deliveryMode:
-                            transaction.deliveryMode ||
-                            "",
+                            transaction.deliveryMode || "",
 
                         deliveryPaymentTerms:
-                            transaction.deliveryPaymentTerms ||
-                            "",
+                            transaction.deliveryPaymentTerms || "",
 
                         poDetails:
                             transaction.poDetails || "",
@@ -225,11 +163,9 @@ class PurchasePage extends React.Component {
                         poDate:
                             transaction.poDate || "",
 
-                        supplier:
-                            supplier,
+                        supplier: supplier,
 
-                        items:
-                            items,
+                        items: items,
 
                         subtotal:
                             transaction.subtotal || 0,
@@ -239,11 +175,8 @@ class PurchasePage extends React.Component {
 
                         totalAmount:
                             transaction.totalAmount || 0
-
                     }
-
                 });
-
             })
             .catch((error) => {
 
@@ -252,89 +185,48 @@ class PurchasePage extends React.Component {
                     error
                 );
 
-
                 let message =
                     "Unable to load Purchase transaction.";
 
+                if (error.response && error.response.data) {
 
-                if (
-                    error.response &&
-                    error.response.data
-                ) {
-
-                    if (
-                        typeof error.response.data ===
-                        "string"
-                    ) {
-
-                        message =
-                            error.response.data;
-
-                    } else if (
-                        error.response.data.message
-                    ) {
-
-                        message =
-                            error.response.data.message;
+                    if (typeof error.response.data === "string") {
+                        message = error.response.data;
+                    } else if (error.response.data.message) {
+                        message = error.response.data.message;
                     }
                 }
 
-
                 this.setState({
-
                     loading: false,
-
                     error: message
-
                 });
-
             });
     };
 
 
-    saveStepAndNext = (
-        apiData,
-        localData = {}
-    ) => {
+    saveStepAndNext = (apiData, localData = {}) => {
 
-        const currentStep =
-            this.state.step;
+        const currentStep = this.state.step;
 
+        if (!this.state.purchaseData.transactionId) {
 
-        if (
-            !this.state.purchaseData
-                .transactionId
-        ) {
-
-            alert(
-                "Transaction ID is missing."
-            );
+            alert("Transaction ID is missing.");
 
             return;
         }
 
-
         const request = {
 
             transactionId:
-                this.state.purchaseData
-                    .transactionId,
+                this.state.purchaseData.transactionId,
 
-            step:
-                currentStep,
+            step: currentStep,
 
-            data:
-                apiData
+            data: apiData
         };
 
-
-        axios.post(
-
-            "http://localhost:8080/purchase/next",
-
-            request
-
-        )
+        api.post("/purchase/next", request)
             .then((response) => {
 
                 console.log(
@@ -342,15 +234,11 @@ class PurchasePage extends React.Component {
                     response.data
                 );
 
-
-                const transaction =
-                    response.data;
-
+                const transaction = response.data;
 
                 this.setState({
 
-                    step:
-                        transaction.currentStep,
+                    step: transaction.currentStep,
 
                     purchaseData: {
 
@@ -363,8 +251,7 @@ class PurchasePage extends React.Component {
 
                         transactionNo:
                             transaction.transactionNo ||
-                            this.state.purchaseData
-                                .transactionNo,
+                            this.state.purchaseData.transactionNo,
 
                         transactionDate:
                             transaction.transactionDate,
@@ -401,11 +288,8 @@ class PurchasePage extends React.Component {
 
                         totalAmount:
                             transaction.totalAmount
-
                     }
-
                 });
-
             })
             .catch((error) => {
 
@@ -414,36 +298,19 @@ class PurchasePage extends React.Component {
                     error
                 );
 
-
                 let message =
                     "Unable to process transaction.";
 
+                if (error.response && error.response.data) {
 
-                if (
-                    error.response &&
-                    error.response.data
-                ) {
-
-                    if (
-                        typeof error.response.data ===
-                        "string"
-                    ) {
-
-                        message =
-                            error.response.data;
-
-                    } else if (
-                        error.response.data.message
-                    ) {
-
-                        message =
-                            error.response.data.message;
+                    if (typeof error.response.data === "string") {
+                        message = error.response.data;
+                    } else if (error.response.data.message) {
+                        message = error.response.data.message;
                     }
                 }
 
-
                 alert(message);
-
             });
     };
 
@@ -453,10 +320,7 @@ class PurchasePage extends React.Component {
         if (this.state.step > 1) {
 
             this.setState({
-
-                step:
-                    this.state.step - 1
-
+                step: this.state.step - 1
             });
         }
     };
@@ -467,21 +331,16 @@ class PurchasePage extends React.Component {
         if (this.state.loading) {
 
             return (
-
                 <div className="purchase-card">
 
                     <Card>
-
                         <CardContent>
 
                             <Typography variant="h6">
-
                                 Loading Purchase Transaction...
-
                             </Typography>
 
                         </CardContent>
-
                     </Card>
 
                 </div>
@@ -492,11 +351,9 @@ class PurchasePage extends React.Component {
         if (this.state.error) {
 
             return (
-
                 <div className="purchase-card">
 
                     <Card>
-
                         <CardContent>
 
                             <Typography
@@ -507,7 +364,6 @@ class PurchasePage extends React.Component {
                             </Typography>
 
                         </CardContent>
-
                     </Card>
 
                 </div>
@@ -520,23 +376,13 @@ class PurchasePage extends React.Component {
             case 1:
 
                 return (
-
                     <div>
 
-                        <PurchaseProgress
-                            step={1}
-                        />
+                        <PurchaseProgress step={1} />
 
                         <PurchaseTransactionPage
-
-                            purchaseData={
-                                this.state.purchaseData
-                            }
-
-                            saveStepAndNext={
-                                this.saveStepAndNext
-                            }
-
+                            purchaseData={this.state.purchaseData}
+                            saveStepAndNext={this.saveStepAndNext}
                         />
 
                     </div>
@@ -546,27 +392,14 @@ class PurchasePage extends React.Component {
             case 2:
 
                 return (
-
                     <div>
 
-                        <PurchaseProgress
-                            step={2}
-                        />
+                        <PurchaseProgress step={2} />
 
                         <PurchaseSupplierPage
-
-                            purchaseData={
-                                this.state.purchaseData
-                            }
-
-                            saveStepAndNext={
-                                this.saveStepAndNext
-                            }
-
-                            previousStep={
-                                this.previousStep
-                            }
-
+                            purchaseData={this.state.purchaseData}
+                            saveStepAndNext={this.saveStepAndNext}
+                            previousStep={this.previousStep}
                         />
 
                     </div>
@@ -576,27 +409,14 @@ class PurchasePage extends React.Component {
             case 3:
 
                 return (
-
                     <div>
 
-                        <PurchaseProgress
-                            step={3}
-                        />
+                        <PurchaseProgress step={3} />
 
                         <PurchaseItemPage
-
-                            purchaseData={
-                                this.state.purchaseData
-                            }
-
-                            saveStepAndNext={
-                                this.saveStepAndNext
-                            }
-
-                            previousStep={
-                                this.previousStep
-                            }
-
+                            purchaseData={this.state.purchaseData}
+                            saveStepAndNext={this.saveStepAndNext}
+                            previousStep={this.previousStep}
                         />
 
                     </div>
@@ -606,28 +426,16 @@ class PurchasePage extends React.Component {
             case 4:
 
                 return (
-
                     <div>
 
-                        <PurchaseProgress
-                            step={4}
-                        />
+                        <PurchaseProgress step={4} />
 
                         <PurchaseSummaryPage
-
                             transactionId={
-                                this.state.purchaseData
-                                    .transactionId
+                                this.state.purchaseData.transactionId
                             }
-
-                            purchaseData={
-                                this.state.purchaseData
-                            }
-
-                            previousStep={
-                                this.previousStep
-                            }
-
+                            purchaseData={this.state.purchaseData}
+                            previousStep={this.previousStep}
                         />
 
                     </div>

@@ -1,5 +1,7 @@
 import React from "react";
 
+import { useNavigate } from "react-router-dom";
+
 import {
     Button,
     TextField,
@@ -47,6 +49,25 @@ class SalesTransactionPage extends React.Component {
     }
 
 
+    // ============================================================
+    // BACK TO SALES TRANSACTIONS
+    // ============================================================
+
+    handleBackToSales = () => {
+
+        if (this.props.navigate) {
+
+            this.props.navigate("/sales");
+
+        }
+
+    };
+
+
+    // ============================================================
+    // GET TODAY'S DATE
+    // ============================================================
+
     getTodayDate = () => {
 
         const today =
@@ -71,6 +92,10 @@ class SalesTransactionPage extends React.Component {
 
     };
 
+
+    // ============================================================
+    // ADD DAYS TO DATE
+    // ============================================================
 
     addDays = (
         dateString,
@@ -117,6 +142,10 @@ class SalesTransactionPage extends React.Component {
 
     };
 
+
+    // ============================================================
+    // CALCULATE PAYMENT DUE DATE
+    // ============================================================
 
     calculateDueDate = (
         paymentTerms
@@ -170,6 +199,10 @@ class SalesTransactionPage extends React.Component {
     };
 
 
+    // ============================================================
+    // PAYMENT TERMS CHANGE
+    // ============================================================
+
     handlePaymentTermsChange = (
         event
     ) => {
@@ -196,6 +229,10 @@ class SalesTransactionPage extends React.Component {
 
     };
 
+
+    // ============================================================
+    // NEXT BUTTON
+    // ============================================================
 
     handleNext = () => {
 
@@ -353,6 +390,10 @@ class SalesTransactionPage extends React.Component {
     };
 
 
+    // ============================================================
+    // PURCHASE ORDER DETAILS CHANGE
+    // ============================================================
+
     handlePODetailsChange = (
         event
     ) => {
@@ -381,6 +422,10 @@ class SalesTransactionPage extends React.Component {
     };
 
 
+    // ============================================================
+    // RENDER
+    // ============================================================
+
     render() {
 
         const isPODateSelected =
@@ -391,6 +436,42 @@ class SalesTransactionPage extends React.Component {
         return (
 
             <div className="sales-card">
+
+
+                {/* ============================================
+                    BACK BUTTON
+                ============================================ */}
+
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "flex-start",
+                        alignItems: "center",
+                        marginBottom: "18px"
+                    }}
+                >
+
+                    <Button
+                        variant="outlined"
+                        onClick={this.handleBackToSales}
+                        style={{
+                            color: "#a87912",
+                            borderColor: "#d6b56b",
+                            borderRadius: "8px",
+                            padding: "8px 18px",
+                            fontWeight: 600,
+                            textTransform: "none"
+                        }}
+                    >
+                        ← Back to Sales
+                    </Button>
+
+                </div>
+
+
+                {/* ============================================
+                    PAGE HEADING
+                ============================================ */}
 
                 <Typography
                     variant="h5"
@@ -414,6 +495,10 @@ class SalesTransactionPage extends React.Component {
                     transaction.
                 </Typography>
 
+
+                {/* ============================================
+                    TRANSACTION INFORMATION CARD
+                ============================================ */}
 
                 <Card
                     elevation={0}
@@ -454,6 +539,9 @@ class SalesTransactionPage extends React.Component {
                             }}
                         >
 
+
+                            {/* INVOICE DATE */}
+
                             <TextField
                                 label="Invoice Date"
                                 type="date"
@@ -467,6 +555,8 @@ class SalesTransactionPage extends React.Component {
                                 fullWidth
                             />
 
+
+                            {/* PAYMENT TERMS */}
 
                             <TextField
                                 select
@@ -499,6 +589,8 @@ class SalesTransactionPage extends React.Component {
                             </TextField>
 
 
+                            {/* PAYMENT DUE DATE */}
+
                             <TextField
                                 label="Payment Due Date"
                                 type="date"
@@ -512,6 +604,8 @@ class SalesTransactionPage extends React.Component {
                                 fullWidth
                             />
 
+
+                            {/* DELIVERY MODE */}
 
                             <TextField
                                 select
@@ -541,6 +635,8 @@ class SalesTransactionPage extends React.Component {
                             </TextField>
 
 
+                            {/* DELIVERY PAYMENT TERMS */}
+
                             <TextField
                                 select
                                 label="Delivery Payment Terms"
@@ -569,6 +665,8 @@ class SalesTransactionPage extends React.Component {
                             </TextField>
 
 
+                            {/* PO DETAILS */}
+
                             <TextField
                                 select
                                 label="PO Details"
@@ -592,6 +690,8 @@ class SalesTransactionPage extends React.Component {
                             </TextField>
 
 
+                            {/* PO NUMBER */}
+
                             <TextField
                                 label="PO Number"
                                 value={
@@ -611,6 +711,8 @@ class SalesTransactionPage extends React.Component {
                                 fullWidth
                             />
 
+
+                            {/* PO DATE */}
 
                             <TextField
                                 label="PO Date"
@@ -647,6 +749,10 @@ class SalesTransactionPage extends React.Component {
                 </Card>
 
 
+                {/* ============================================
+                    NEXT BUTTON
+                ============================================ */}
+
                 <div
                     style={{
                         marginTop: "25px",
@@ -674,4 +780,23 @@ class SalesTransactionPage extends React.Component {
 
 }
 
-export default SalesTransactionPage;
+
+// ============================================================
+// REACT ROUTER NAVIGATION WRAPPER
+// ============================================================
+
+function SalesTransactionPageWithNavigation(props) {
+
+    const navigate = useNavigate();
+
+    return (
+        <SalesTransactionPage
+            {...props}
+            navigate={navigate}
+        />
+    );
+
+}
+
+
+export default SalesTransactionPageWithNavigation;

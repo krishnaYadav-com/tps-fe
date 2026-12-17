@@ -1,15 +1,41 @@
+
 import React from "react";
 
 import {
     Button,
     TextField,
     MenuItem,
-    Select,
-    InputLabel,
-    FormControl
+    Card,
+    CardContent,
+    Typography,
+    Divider,
+    Snackbar,
+    Alert
 } from "@mui/material";
 
-import "./Purchase.css";
+import ReferenceDataService from "./ReferenceDataService";
+
+
+const FALLBACK_OPTIONS = {
+    paymentTerms: [
+        "Advance",
+        "Against Delivery",
+        "30 Days",
+        "45 Days"
+    ],
+    deliveryMode: [
+        "Door Delivery",
+        "Through Transport"
+    ],
+    deliveryPaymentTerms: [
+        "To Pay",
+        "Paid"
+    ],
+    poDetails: [
+        "PO Date",
+        "Verbal"
+    ]
+};
 
 
 class PurchaseTransactionPage extends React.Component {
@@ -17,550 +43,964 @@ class PurchaseTransactionPage extends React.Component {
     constructor(props) {
         super(props);
 
-        const data =
-            props.purchaseData || {};
+        const purchaseData = props.purchaseData || {};
 
         this.state = {
-
             transactionDate:
-                data.transactionDate ||
-                this.getTodayDate(),
+                purchaseData.transactionDate || this.getTodayDate(),
 
             paymentTerms:
-                data.paymentTerms || "",
+                purchaseData.paymentTerms || "",
+
+            paymentDueDate:
+                purchaseData.paymentDueDate || null,
 
             deliveryMode:
-                data.deliveryMode || "",
+                purchaseData.deliveryMode || "",
 
             deliveryPaymentTerms:
-                data.deliveryPaymentTerms || "",
+                purchaseData.deliveryPaymentTerms || "",
 
             poDetails:
-                data.poDetails || "",
+                purchaseData.poDetails || "",
 
             poNumber:
-                data.poNumber || "",
+                purchaseData.poNumber || "",
 
             poDate:
-                data.poDate || ""
+                purchaseData.poDate || "",
+
+            paymentTermsOptions: [],
+            deliveryModeOptions: [],
+            deliveryPaymentTermsOptions: [],
+            poDetailsOptions: [],
+
+            referenceLoading: true,
+            referenceError: "",
+
+            snackbarOpen: false,
+            snackbarMessage: "",
+            snackbarSeverity: "error"
         };
     }
 
 
+    componentDidMount() {
+        this.loadReferenceData();
+    }
+
+
+    // ============================================================
+    // DATE HELPERS
+    // ============================================================
+
     getTodayDate = () => {
+        const today = new Date();
 
-        const date =
-            new Date();
+        const year = today.getFullYear();
 
-        const year =
-            date.getFullYear();
+        const month = String(
+            today.getMonth() + 1
+        ).padStart(2, "0");
 
-        const month =
-            String(
-                date.getMonth() + 1
-            ).padStart(2, "0");
-
-        const day =
-            String(
-                date.getDate()
-            ).padStart(2, "0");
+        const day = String(
+            today.getDate()
+        ).padStart(2, "0");
 
         return `${year}-${month}-${day}`;
     };
 
 
-    calculateDueDate = (
-        paymentTerms
-    ) => {
-
-        if (
-            paymentTerms ===
-            "Advance"
-        ) {
+    addDays = (dateString, days) => {
+        if (!dateString) {
             return null;
         }
 
+        const parts = dateString.split("-");
 
-        if (
-            paymentTerms ===
-            "Against Delivery"
-        ) {
+        const date = new Date(
+            Number(parts[0]),
+            Number(parts[1]) - 1,
+            Number(parts[2])
+        );
 
-            return this.state
-                .transactionDate;
-        }
+        date.setDate(date.getDate() + days);
 
+        const year = date.getFullYear();
 
-        const date =
-            new Date(
-                this.state
-                    .transactionDate
-            );
+        const month = String(
+            date.getMonth() + 1
+        ).padStart(2, "0");
 
+        const day = String(
+            date.getDate()
+        ).padStart(2, "0");
 
-        if (
-            paymentTerms ===
-            "30 Days"
-        ) {
-
-            date.setDate(
-                date.getDate() + 30
-            );
-
-        } else if (
-            paymentTerms ===
-            "45 Days"
-        ) {
-
-            date.setDate(
-                date.getDate() + 45
-            );
-        }
-
-
-        return date
-            .toISOString()
-            .split("T")[0];
+        return `${year}-${month}-${day}`;
     };
 
 
-    handlePaymentTermsChange = (
-        event
-    ) => {
+    // ============================================================
+    // REFERENCE DATA NORMALIZATION
+    // ============================================================
+
+    normalizeKey = (value) => {
+        return String(value || "")
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, "");
+    };
+
+
+    getReferenceSources = (response) => {
+
+        const sources = [];
+
+        const addSource = (value) => {
+
+            if (
+                value &&
+                typeof value === "object" &&
+                !Array.isArray(value) &&
+                !sources.includes(value)
+            ) {
+                sources.push(value);
+            }
+        };
+
+        addSource(response);
+        addSource(response?.data);
+        addSource(response?.references);
+        addSource(response?.referenceData);
+        addSource(response?.result);
+        addSource(response?.payload);
+
+        addSource(response?.data?.references);
+        addSource(response?.data?.referenceData);
+        addSource(response?.data?.result);
+        addSource(response?.data?.payload);
+
+        return sources;
+    };
+
+
+    findReferenceList = (response, possibleNames) => {
+
+        const wantedNames = possibleNames.map(
+            (name) => this.normalizeKey(name)
+        );
+
+        const sources = this.getReferenceSources(response);
+
+        for (const source of sources) {
+
+            const entry = Object.entries(source).find(
+                ([key, value]) => {
+
+                    return (
+                        wantedNames.includes(
+                            this.normalizeKey(key)
+                        ) &&
+                        value !== null &&
+                        value !== undefined
+                    );
+                }
+            );
+
+            if (entry) {
+                return entry[1];
+            }
+        }
+
+        return [];
+    };
+
+
+    normalizeOption = (option) => {
+
+        if (
+            typeof option === "string" ||
+            typeof option === "number"
+        ) {
+            return String(option).trim();
+        }
+
+        if (!option || typeof option !== "object") {
+            return "";
+        }
+
+        const possibleLabels = [
+            "referenceValue",
+            "refValue",
+            "referenceName",
+            "value",
+            "label",
+            "name",
+            "description",
+            "termValue",
+            "termName",
+            "deliveryMode",
+            "poDetails",
+            "optionValue"
+        ];
+
+        const normalizedLabels = possibleLabels.map(
+            (name) => this.normalizeKey(name)
+        );
+
+        const entry = Object.entries(option).find(
+            ([key, value]) => {
+
+                return (
+                    normalizedLabels.includes(
+                        this.normalizeKey(key)
+                    ) &&
+                    value !== null &&
+                    value !== undefined &&
+                    String(value).trim() !== ""
+                );
+            }
+        );
+
+        return entry
+            ? String(entry[1]).trim()
+            : "";
+    };
+
+
+    normalizeOptions = (rawOptions) => {
+
+        if (Array.isArray(rawOptions)) {
+
+            return rawOptions
+                .map((option) => this.normalizeOption(option))
+                .filter(Boolean);
+
+        }
+
+        if (!rawOptions || typeof rawOptions !== "object") {
+            return [];
+        }
+
+        if (Array.isArray(rawOptions.content)) {
+            return this.normalizeOptions(rawOptions.content);
+        }
+
+        if (Array.isArray(rawOptions.items)) {
+            return this.normalizeOptions(rawOptions.items);
+        }
+
+        if (Array.isArray(rawOptions.values)) {
+            return this.normalizeOptions(rawOptions.values);
+        }
+
+        if (Array.isArray(rawOptions.data)) {
+            return this.normalizeOptions(rawOptions.data);
+        }
+
+        // Support reference responses returned as key/value objects.
+        return Object.values(rawOptions)
+            .map((option) => this.normalizeOption(option))
+            .filter(Boolean);
+    };
+
+
+    // ============================================================
+    // LOAD REFERENCE DATA
+    // ============================================================
+
+    loadReferenceData = () => {
 
         this.setState({
-            paymentTerms:
-                event.target.value
+            referenceLoading: true,
+            referenceError: ""
         });
+
+        ReferenceDataService.getReferenceData()
+
+            .then((response) => {
+
+                console.log(
+                    "Purchase Reference Data:",
+                    response
+                );
+
+                const paymentTermsOptions =
+                    this.normalizeOptions(
+                        this.findReferenceList(
+                            response,
+                            [
+                                "PAYMENT_TERMS",
+                                "paymentTerms",
+                                "paymentTerm",
+                                "paymentTermsList"
+                            ]
+                        )
+                    );
+
+                const deliveryModeOptions =
+                    this.normalizeOptions(
+                        this.findReferenceList(
+                            response,
+                            [
+                                "DELIEVERY_MODE",
+                                "DELIVERY_MODE",
+                                "deliveryMode",
+                                "deliveryModes",
+                                "delieveryMode"
+                            ]
+                        )
+                    );
+
+                const deliveryPaymentTermsOptions =
+                    this.normalizeOptions(
+                        this.findReferenceList(
+                            response,
+                            [
+                                "DELIVERY_PAYMENT_TERMS",
+                                "deliveryPaymentTerms",
+                                "deliveryPaymentTerm"
+                            ]
+                        )
+                    );
+
+                const poDetailsOptions =
+                    this.normalizeOptions(
+                        this.findReferenceList(
+                            response,
+                            [
+                                "PO_DETAILS",
+                                "poDetails",
+                                "poDetail",
+                                "poDetailsList"
+                            ]
+                        )
+                    );
+
+
+                /*
+                 * Use known project values as a fallback if the
+                 * API returns an empty list. The backend response
+                 * remains the preferred source of dropdown values.
+                 */
+
+                const finalPaymentTerms =
+                    paymentTermsOptions.length > 0
+                        ? paymentTermsOptions
+                        : FALLBACK_OPTIONS.paymentTerms;
+
+                const finalDeliveryModes =
+                    deliveryModeOptions.length > 0
+                        ? deliveryModeOptions
+                        : FALLBACK_OPTIONS.deliveryMode;
+
+                const finalDeliveryPaymentTerms =
+                    deliveryPaymentTermsOptions.length > 0
+                        ? deliveryPaymentTermsOptions
+                        : FALLBACK_OPTIONS.deliveryPaymentTerms;
+
+                const finalPODetails =
+                    poDetailsOptions.length > 0
+                        ? poDetailsOptions
+                        : FALLBACK_OPTIONS.poDetails;
+
+
+                const hasFallback =
+                    paymentTermsOptions.length === 0 ||
+                    deliveryModeOptions.length === 0 ||
+                    deliveryPaymentTermsOptions.length === 0 ||
+                    poDetailsOptions.length === 0;
+
+
+                this.setState({
+                    paymentTermsOptions: finalPaymentTerms,
+                    deliveryModeOptions: finalDeliveryModes,
+                    deliveryPaymentTermsOptions: finalDeliveryPaymentTerms,
+                    poDetailsOptions: finalPODetails,
+
+                    referenceLoading: false,
+
+                    referenceError: hasFallback
+                        ? "Some dropdown values are using fallback options because the reference API returned an empty list."
+                        : ""
+                });
+
+            })
+
+            .catch((error) => {
+
+                console.error(
+                    "Purchase Reference API Error:",
+                    error
+                );
+
+                let message =
+                    "Unable to load reference data.";
+
+                if (error.response?.status === 401) {
+                    message =
+                        "Your session has expired. Please log in again.";
+                } else if (error.response?.status === 403) {
+                    message =
+                        "You do not have permission to load reference data.";
+                } else if (error.response?.data?.message) {
+                    message = error.response.data.message;
+                }
+
+                /*
+                 * Keep the transaction form usable with the
+                 * known project dropdown values if the request fails.
+                 */
+
+                this.setState({
+                    paymentTermsOptions: FALLBACK_OPTIONS.paymentTerms,
+                    deliveryModeOptions: FALLBACK_OPTIONS.deliveryMode,
+                    deliveryPaymentTermsOptions:
+                        FALLBACK_OPTIONS.deliveryPaymentTerms,
+                    poDetailsOptions: FALLBACK_OPTIONS.poDetails,
+
+                    referenceLoading: false,
+                    referenceError: message
+                });
+
+            });
     };
 
+
+    // ============================================================
+    // SNACKBAR
+    // ============================================================
+
+    showSnackbar = (message, severity = "error") => {
+
+        this.setState({
+            snackbarOpen: true,
+            snackbarMessage: message,
+            snackbarSeverity: severity
+        });
+
+    };
+
+
+    closeSnackbar = (event, reason) => {
+
+        if (reason === "clickaway") {
+            return;
+        }
+
+        this.setState({
+            snackbarOpen: false
+        });
+
+    };
+
+
+    // ============================================================
+    // PAYMENT DUE DATE
+    // ============================================================
+
+    calculateDueDate = (
+        paymentTerms,
+        transactionDate = this.state.transactionDate
+    ) => {
+
+        if (!transactionDate) {
+            return null;
+        }
+
+        const normalizedTerms =
+            String(paymentTerms || "")
+                .trim()
+                .toLowerCase();
+
+        switch (normalizedTerms) {
+
+            case "advance":
+                return null;
+
+            case "against delivery":
+                return transactionDate;
+
+            case "30 days":
+                return this.addDays(transactionDate, 30);
+
+            case "45 days":
+                return this.addDays(transactionDate, 45);
+
+            default:
+                return null;
+        }
+
+    };
+
+
+    handlePaymentTermsChange = (event) => {
+
+        const paymentTerms = event.target.value;
+
+        const paymentDueDate = this.calculateDueDate(
+            paymentTerms
+        );
+
+        this.setState({
+            paymentTerms,
+            paymentDueDate
+        });
+
+    };
+
+
+    // ============================================================
+    // FIELD CHANGE HANDLERS
+    // ============================================================
+
+    handlePODetailsChange = (event) => {
+
+        const poDetails = event.target.value;
+
+        this.setState({
+
+            poDetails,
+
+            poNumber:
+                poDetails === "Verbal"
+                    ? ""
+                    : this.state.poNumber,
+
+            poDate:
+                poDetails === "Verbal"
+                    ? ""
+                    : this.state.poDate
+
+        });
+
+    };
+
+
+    // ============================================================
+    // NEXT
+    // ============================================================
 
     handleNext = () => {
 
-        if (
-            !this.state.paymentTerms
-        ) {
+        const {
+            transactionDate,
+            paymentTerms,
+            deliveryMode,
+            deliveryPaymentTerms,
+            poDetails,
+            poNumber,
+            poDate
+        } = this.state;
 
-            alert(
-                "Please select Payment Terms."
-            );
 
+        if (!transactionDate) {
+            this.showSnackbar("Transaction Date is missing.");
             return;
         }
 
-
-        if (
-            !this.state.deliveryMode
-        ) {
-
-            alert(
-                "Please select Delivery Mode."
-            );
-
+        if (!paymentTerms) {
+            this.showSnackbar("Please select Payment Terms.");
             return;
         }
 
-
-        if (
-            !this.state.deliveryPaymentTerms
-        ) {
-
-            alert(
-                "Please select Delivery Payment Terms."
-            );
-
+        if (!deliveryMode) {
+            this.showSnackbar("Please select Delivery Mode.");
             return;
         }
 
-
-        if (
-            !this.state.poDetails
-        ) {
-
-            alert(
-                "Please select PO Details."
-            );
-
+        if (!deliveryPaymentTerms) {
+            this.showSnackbar("Please select Delivery Payment Terms.");
             return;
         }
 
+        if (!poDetails) {
+            this.showSnackbar("Please select PO Details.");
+            return;
+        }
 
-        if (
-            this.state.poDetails ===
-            "PO Date"
-        ) {
+        if (poDetails === "PO Date") {
 
-            if (
-                !this.state.poNumber.trim()
-            ) {
-
-                alert(
-                    "PO Number is required."
-                );
-
+            if (!poNumber.trim()) {
+                this.showSnackbar("Please enter PO Number.");
                 return;
             }
 
-
-            if (
-                !this.state.poDate
-            ) {
-
-                alert(
-                    "PO Date is required."
-                );
-
+            if (!poDate) {
+                this.showSnackbar("Please select PO Date.");
                 return;
             }
 
-
-            if (
-                this.state.poDate >
-                this.state.transactionDate
-            ) {
-
-                alert(
-                    "PO Date cannot be a future date."
+            if (poDate > transactionDate) {
+                this.showSnackbar(
+                    "PO Date cannot be after Transaction Date."
                 );
-
                 return;
             }
+
         }
 
 
         const apiData = {
 
-            paymentTerms:
-                this.state.paymentTerms,
+            paymentTerms,
 
-            deliveryMode:
-                this.state.deliveryMode,
+            deliveryMode,
 
-            deliveryPaymentTerms:
-                this.state.deliveryPaymentTerms,
+            deliveryPaymentTerms,
 
-            poDetails:
-                this.state.poDetails,
+            poDetails,
 
             poNumber:
-                this.state.poDetails ===
-                "PO Date"
-                    ? this.state.poNumber
-                    : null,
+                poDetails === "PO Date"
+                    ? poNumber.trim()
+                    : "",
 
             poDate:
-                this.state.poDetails ===
-                "PO Date"
-                    ? this.state.poDate
-                    : null
+                poDetails === "PO Date"
+                    ? poDate
+                    : ""
+
+        };
+
+
+        const localData = {
+
+            paymentTerms,
+
+            paymentDueDate: this.calculateDueDate(
+                paymentTerms,
+                transactionDate
+            ),
+
+            deliveryMode,
+
+            deliveryPaymentTerms,
+
+            poDetails,
+
+            poNumber:
+                poDetails === "PO Date"
+                    ? poNumber.trim()
+                    : "",
+
+            poDate:
+                poDetails === "PO Date"
+                    ? poDate
+                    : ""
+
         };
 
 
         this.props.saveStepAndNext(
             apiData,
-
-            {
-                transactionDate:
-                    this.state.transactionDate,
-
-                paymentTerms:
-                    this.state.paymentTerms,
-
-                paymentDueDate:
-                    this.calculateDueDate(
-                        this.state.paymentTerms
-                    ),
-
-                deliveryMode:
-                    this.state.deliveryMode,
-
-                deliveryPaymentTerms:
-                    this.state.deliveryPaymentTerms,
-
-                poDetails:
-                    this.state.poDetails,
-
-                poNumber:
-                    this.state.poNumber,
-
-                poDate:
-                    this.state.poDate
-            }
+            localData
         );
+
     };
 
 
+    // ============================================================
+    // DROPDOWN OPTIONS
+    // ============================================================
+
+    renderOptions = (options, placeholder) => {
+
+        return [
+
+            <MenuItem
+                key="empty-option"
+                value=""
+            >
+                <em>{placeholder}</em>
+            </MenuItem>,
+
+            ...options.map((option) => (
+
+                <MenuItem
+                    key={option}
+                    value={option}
+                >
+                    {option}
+                </MenuItem>
+
+            ))
+
+        ];
+
+    };
+
+
+    // ============================================================
+    // RENDER
+    // ============================================================
+
     render() {
 
-        const dueDate =
-            this.calculateDueDate(
-                this.state.paymentTerms
-            );
+        const isPODateSelected =
+            this.state.poDetails === "PO Date";
 
 
         return (
 
-            <div className="purchase-card">
+            <div className="sales-card">
 
-                <h2>
+                <Typography
+                    variant="h5"
+                    style={{
+                        fontWeight: 600,
+                        color: "#1e293b"
+                    }}
+                >
                     Transaction Details
-                </h2>
+                </Typography>
 
 
-                <div className="purchase-form-grid">
-
-                    <TextField
-                        label="Transaction Date"
-                        type="date"
-                        value={
-                            this.state.transactionDate
-                        }
-                        disabled
-                        InputLabelProps={{
-                            shrink: true
-                        }}
-                    />
+                <Typography
+                    variant="body2"
+                    style={{
+                        color: "#64748b",
+                        marginTop: "5px",
+                        marginBottom: "25px"
+                    }}
+                >
+                    Enter the basic information for this purchase transaction.
+                </Typography>
 
 
-                    <FormControl fullWidth>
+                {this.state.referenceLoading && (
 
-                        <InputLabel>
-                            Payment Terms
-                        </InputLabel>
-
-                        <Select
-                            value={
-                                this.state.paymentTerms
-                            }
-                            label="Payment Terms"
-                            onChange={
-                                this.handlePaymentTermsChange
-                            }
-                        >
-
-                            <MenuItem value="Advance">
-                                Advance
-                            </MenuItem>
-
-                            <MenuItem value="Against Delivery">
-                                Against Delivery
-                            </MenuItem>
-
-                            <MenuItem value="30 Days">
-                                30 Days
-                            </MenuItem>
-
-                            <MenuItem value="45 Days">
-                                45 Days
-                            </MenuItem>
-
-                        </Select>
-
-                    </FormControl>
-
-
-                    <TextField
-                        label="Payment Due Date"
-                        type="date"
-                        value={
-                            dueDate || ""
-                        }
-                        disabled
-                        InputLabelProps={{
-                            shrink: true
-                        }}
-                    />
-
-
-                    <FormControl fullWidth>
-
-                        <InputLabel>
-                            Delivery Mode
-                        </InputLabel>
-
-                        <Select
-                            value={
-                                this.state.deliveryMode
-                            }
-                            label="Delivery Mode"
-                            onChange={(event) =>
-
-                                this.setState({
-                                    deliveryMode:
-                                        event.target.value
-                                })
-
-                            }
-                        >
-
-                            <MenuItem value="Door Delivery">
-                                Door Delivery
-                            </MenuItem>
-
-                            <MenuItem value="Through Transport">
-                                Through Transport
-                            </MenuItem>
-
-                        </Select>
-
-                    </FormControl>
-
-
-                    <FormControl fullWidth>
-
-                        <InputLabel>
-                            Delivery Payment Terms
-                        </InputLabel>
-
-                        <Select
-                            value={
-                                this.state.deliveryPaymentTerms
-                            }
-                            label="Delivery Payment Terms"
-                            onChange={(event) =>
-
-                                this.setState({
-                                    deliveryPaymentTerms:
-                                        event.target.value
-                                })
-
-                            }
-                        >
-
-                            <MenuItem value="To Pay">
-                                To Pay
-                            </MenuItem>
-
-                            <MenuItem value="Paid">
-                                Paid
-                            </MenuItem>
-
-                        </Select>
-
-                    </FormControl>
-
-
-                    <FormControl fullWidth>
-
-                        <InputLabel>
-                            PO Details
-                        </InputLabel>
-
-                        <Select
-                            value={
-                                this.state.poDetails
-                            }
-                            label="PO Details"
-                            onChange={(event) => {
-
-                                const value =
-                                    event.target.value;
-
-                                this.setState({
-
-                                    poDetails:
-                                        value,
-
-                                    poNumber:
-                                        value === "PO Date"
-                                            ? this.state.poNumber
-                                            : "",
-
-                                    poDate:
-                                        value === "PO Date"
-                                            ? this.state.poDate
-                                            : ""
-
-                                });
-
-                            }}
-                        >
-
-                            <MenuItem value="PO Date">
-                                PO Date
-                            </MenuItem>
-
-                            <MenuItem value="Verbal">
-                                Verbal
-                            </MenuItem>
-
-                        </Select>
-
-                    </FormControl>
-
-                </div>
-
-
-                {this.state.poDetails ===
-                    "PO Date" && (
-
-                    <div className="purchase-po-section">
-
-                        <TextField
-                            label="PO Number"
-                            value={
-                                this.state.poNumber
-                            }
-                            onChange={(event) =>
-
-                                this.setState({
-                                    poNumber:
-                                        event.target.value
-                                })
-
-                            }
-                            fullWidth
-                        />
-
-
-                        <TextField
-                            label="PO Date"
-                            type="date"
-                            value={
-                                this.state.poDate
-                            }
-                            onChange={(event) =>
-
-                                this.setState({
-                                    poDate:
-                                        event.target.value
-                                })
-
-                            }
-                            inputProps={{
-                                max:
-                                    this.state
-                                        .transactionDate
-                            }}
-                            InputLabelProps={{
-                                shrink: true
-                            }}
-                            fullWidth
-                        />
-
-                    </div>
+                    <Alert
+                        severity="info"
+                        sx={{ marginBottom: "15px" }}
+                    >
+                        Loading transaction dropdown options...
+                    </Alert>
 
                 )}
 
 
-                <div className="purchase-button-row">
+                {this.state.referenceError && (
 
-                    <div />
+                    <Alert
+                        severity="warning"
+                        sx={{ marginBottom: "15px" }}
+                    >
+                        {this.state.referenceError}
+                    </Alert>
+
+                )}
+
+
+                <Card
+                    elevation={0}
+                    style={{
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "10px"
+                    }}
+                >
+
+                    <CardContent>
+
+                        <Typography
+                            variant="h6"
+                            style={{
+                                fontWeight: 600,
+                                color: "#1e293b"
+                            }}
+                        >
+                            Transaction Information
+                        </Typography>
+
+
+                        <Divider
+                            style={{
+                                marginTop: "15px",
+                                marginBottom: "25px"
+                            }}
+                        />
+
+
+                        <div
+                            style={{
+                                display: "grid",
+                                gridTemplateColumns: "1fr 1fr",
+                                gap: "20px"
+                            }}
+                        >
+
+                            <TextField
+                                label="Transaction Date"
+                                type="date"
+                                value={this.state.transactionDate}
+                                InputLabelProps={{ shrink: true }}
+                                disabled
+                                fullWidth
+                            />
+
+
+                            <TextField
+                                select
+                                label="Payment Terms"
+                                value={this.state.paymentTerms}
+                                onChange={this.handlePaymentTermsChange}
+                                disabled={this.state.referenceLoading}
+                                fullWidth
+                            >
+                                {this.renderOptions(
+                                    this.state.paymentTermsOptions,
+                                    "Select Payment Terms"
+                                )}
+                            </TextField>
+
+
+                            <TextField
+                                label="Payment Due Date"
+                                type="date"
+                                value={this.state.paymentDueDate || ""}
+                                InputLabelProps={{ shrink: true }}
+                                disabled
+                                fullWidth
+                            />
+
+
+                            <TextField
+                                select
+                                label="Delivery Mode"
+                                value={this.state.deliveryMode}
+                                onChange={(event) => {
+                                    this.setState({
+                                        deliveryMode: event.target.value
+                                    });
+                                }}
+                                disabled={this.state.referenceLoading}
+                                fullWidth
+                            >
+                                {this.renderOptions(
+                                    this.state.deliveryModeOptions,
+                                    "Select Delivery Mode"
+                                )}
+                            </TextField>
+
+
+                            <TextField
+                                select
+                                label="Delivery Payment Terms"
+                                value={this.state.deliveryPaymentTerms}
+                                onChange={(event) => {
+                                    this.setState({
+                                        deliveryPaymentTerms: event.target.value
+                                    });
+                                }}
+                                disabled={this.state.referenceLoading}
+                                fullWidth
+                            >
+                                {this.renderOptions(
+                                    this.state.deliveryPaymentTermsOptions,
+                                    "Select Delivery Payment Terms"
+                                )}
+                            </TextField>
+
+
+                            <TextField
+                                select
+                                label="PO Details"
+                                value={this.state.poDetails}
+                                onChange={this.handlePODetailsChange}
+                                disabled={this.state.referenceLoading}
+                                fullWidth
+                            >
+                                {this.renderOptions(
+                                    this.state.poDetailsOptions,
+                                    "Select PO Details"
+                                )}
+                            </TextField>
+
+
+                            <TextField
+                                label="PO Number"
+                                value={this.state.poNumber}
+                                onChange={(event) => {
+                                    this.setState({
+                                        poNumber: event.target.value
+                                    });
+                                }}
+                                disabled={!isPODateSelected}
+                                fullWidth
+                            />
+
+
+                            <TextField
+                                label="PO Date"
+                                type="date"
+                                value={this.state.poDate}
+                                onChange={(event) => {
+                                    this.setState({
+                                        poDate: event.target.value
+                                    });
+                                }}
+                                InputLabelProps={{ shrink: true }}
+                                inputProps={{
+                                    max:
+                                        this.state.transactionDate ||
+                                        this.getTodayDate()
+                                }}
+                                disabled={!isPODateSelected}
+                                fullWidth
+                            />
+
+                        </div>
+
+                    </CardContent>
+
+                </Card>
+
+
+                <div
+                    style={{
+                        marginTop: "25px",
+                        display: "flex",
+                        justifyContent: "flex-end"
+                    }}
+                >
 
                     <Button
                         variant="contained"
-                        onClick={
-                            this.handleNext
-                        }
+                        onClick={this.handleNext}
                     >
                         Next
                     </Button>
 
                 </div>
 
+
+                <Snackbar
+                    open={this.state.snackbarOpen}
+                    autoHideDuration={4000}
+                    onClose={this.closeSnackbar}
+                    anchorOrigin={{
+                        vertical: "top",
+                        horizontal: "center"
+                    }}
+                >
+
+                    <Alert
+                        onClose={this.closeSnackbar}
+                        severity={this.state.snackbarSeverity}
+                        variant="filled"
+                        sx={{ width: "100%" }}
+                    >
+                        {this.state.snackbarMessage}
+                    </Alert>
+
+                </Snackbar>
+
             </div>
+
         );
+
     }
+
 }
+
 
 export default PurchaseTransactionPage;

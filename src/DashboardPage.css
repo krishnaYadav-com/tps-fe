@@ -1,0 +1,649 @@
+
+.management-dashboard {
+    width: 100%;
+    max-width: 1500px;
+    margin: 0 auto;
+    color: #382B16;
+}
+
+.management-dashboard-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin: 2px 0 22px;
+}
+
+.management-dashboard-title {
+    font-size: clamp(24px, 3vw, 31px) !important;
+    font-weight: 750 !important;
+    color: #382B16 !important;
+}
+
+.management-dashboard-subtitle {
+    margin-top: 5px !important;
+    color: #81745F !important;
+    font-size: 13px !important;
+}
+
+.dashboard-refresh-button {
+    border-color: #B99A5D !important;
+    color: #805A10 !important;
+    border-radius: 8px !important;
+    text-transform: none !important;
+    font-weight: 650 !important;
+}
+
+.dashboard-refresh-button:hover {
+    background: #F5EEDC !important;
+    border-color: #805A10 !important;
+}
+
+.dashboard-filter-card,
+.dashboard-panel,
+.dashboard-profit-card {
+    border: 1px solid #E8DEC9 !important;
+    border-radius: 13px !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 3px 14px rgba(56, 43, 22, .055) !important;
+}
+
+.dashboard-filter-card {
+    padding: 18px 20px;
+    margin-bottom: 23px;
+}
+
+.dashboard-filter-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr 1fr auto;
+    gap: 13px;
+    align-items: center;
+}
+
+.dashboard-filter-grid .MuiOutlinedInput-root {
+    background: #FFFEFC;
+    border-radius: 8px;
+}
+
+.dashboard-filter-grid .MuiOutlinedInput-notchedOutline {
+    border-color: #DCD1BB;
+}
+
+.dashboard-filter-grid .MuiInputLabel-root.Mui-focused {
+    color: #A87916;
+}
+
+.dashboard-filter-grid .MuiOutlinedInput-root.Mui-focused
+.MuiOutlinedInput-notchedOutline {
+    border-color: #A87916;
+}
+
+.dashboard-apply-button {
+    min-height: 40px !important;
+    padding: 8px 22px !important;
+    border-radius: 8px !important;
+    background: #A87916 !important;
+    font-weight: 650 !important;
+    text-transform: none !important;
+    box-shadow: none !important;
+    white-space: nowrap;
+}
+
+.dashboard-apply-button:hover {
+    background: #805A10 !important;
+}
+
+.dashboard-period-label {
+    margin-top: 12px !important;
+    color: #81745F !important;
+    font-size: 12px !important;
+}
+
+.dashboard-error {
+    margin-bottom: 18px;
+    border-radius: 9px !important;
+}
+
+.dashboard-loading {
+    min-height: 270px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    color: #81745F;
+}
+
+.dashboard-loading .MuiCircularProgress-root {
+    color: #A87916;
+}
+
+.dashboard-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0 0 12px;
+}
+
+.dashboard-section-heading h6 {
+    font-weight: 750;
+    color: #382B16;
+}
+
+.dashboard-section-heading p {
+    color: #81745F;
+    font-size: 12px;
+}
+
+.dashboard-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.dashboard-kpi {
+    border: 1px solid #E8DEC9 !important;
+    border-radius: 13px !important;
+    box-shadow: 0 3px 14px rgba(56,43,22,.045) !important;
+    background: #FFFFFF !important;
+    min-width: 0;
+}
+
+.dashboard-kpi .MuiCardContent-root {
+    padding: 17px 18px !important;
+}
+
+.dashboard-kpi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.dashboard-kpi-label {
+    color: #81745F !important;
+    font-size: 12px !important;
+    font-weight: 650 !important;
+}
+
+.dashboard-kpi-icon {
+    height: 35px;
+    width: 35px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: #F7F0DF;
+    color: #986B12;
+}
+
+.dashboard-kpi-icon svg {
+    font-size: 20px;
+}
+
+.dashboard-kpi-value {
+    margin-top: 13px !important;
+    color: #382B16 !important;
+    font-size: clamp(19px, 2vw, 25px) !important;
+    font-weight: 750 !important;
+    letter-spacing: -.45px !important;
+    white-space: nowrap;
+}
+
+.dashboard-kpi-subtitle {
+    margin-top: 5px !important;
+    color: #958873 !important;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+}
+
+.dashboard-secondary-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    margin: 15px 0 22px;
+    border: 1px solid #E8DEC9;
+    border-radius: 11px;
+    background: #FFFFFF;
+    overflow: hidden;
+}
+
+.dashboard-mini-metric {
+    padding: 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-right: 1px solid #EEE6D8;
+    min-width: 0;
+}
+
+.dashboard-mini-metric:last-child {
+    border-right: 0;
+}
+
+.dashboard-mini-metric span {
+    font-size: 11px;
+    color: #81745F;
+    font-weight: 600;
+}
+
+.dashboard-mini-metric strong {
+    font-size: 14px;
+    color: #49391F;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-profit-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 21px;
+}
+
+.dashboard-profit-card {
+    background: #FFFDF8 !important;
+}
+
+.dashboard-profit-card .MuiCardContent-root {
+    padding: 17px 19px !important;
+}
+
+.dashboard-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.dashboard-card-heading h6 {
+    font-size: 15px;
+    font-weight: 750;
+    color: #49391F;
+}
+
+.dashboard-card-heading .MuiChip-root {
+    background: #F5EEDC;
+    color: #805A10;
+    font-size: 10px;
+    font-weight: 650;
+}
+
+.dashboard-profit-unavailable {
+    margin-top: 10px !important;
+    font-size: 18px !important;
+    font-weight: 750 !important;
+    color: #866A38 !important;
+}
+
+.dashboard-card-description {
+    margin-top: 6px !important;
+    color: #81745F !important;
+    font-size: 12px !important;
+    line-height: 1.55 !important;
+}
+
+.dashboard-analytics-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 15px;
+    margin-bottom: 16px;
+}
+
+.dashboard-panel .MuiCardContent-root {
+    padding: 19px !important;
+}
+
+.dashboard-panel-title {
+    font-size: 16px !important;
+    font-weight: 750 !important;
+    color: #382B16 !important;
+}
+
+.dashboard-panel-subtitle {
+    margin-top: 4px !important;
+    color: #92856F !important;
+    font-size: 11px !important;
+    line-height: 1.45 !important;
+}
+
+.dashboard-trend-chart {
+    margin-top: 17px;
+}
+
+.dashboard-chart-legend {
+    display: flex;
+    gap: 18px;
+    justify-content: flex-end;
+    margin-bottom: 12px;
+    color: #76694F;
+    font-size: 11px;
+}
+
+.dashboard-chart-legend span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dashboard-chart-legend i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+}
+
+.legend-sales {
+    background: #A87916;
+}
+
+.legend-purchases {
+    background: #B6AA95;
+}
+
+.dashboard-trend-bars {
+    height: 205px;
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    border-bottom: 1px solid #E8DEC9;
+    padding: 0 2px;
+}
+
+.dashboard-trend-column {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.dashboard-trend-bar-area {
+    height: 174px;
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.trend-bar-pair {
+    height: 100%;
+    width: min(34px, 80%);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 3px;
+}
+
+.trend-bar {
+    width: 45%;
+    min-height: 2px;
+    border-radius: 4px 4px 0 0;
+}
+
+.trend-bar-sales {
+    background: #A87916;
+}
+
+.trend-bar-purchases {
+    background: #B6AA95;
+}
+
+.dashboard-trend-label {
+    height: 25px;
+    padding-top: 7px;
+    font-size: 9px;
+    color: #81745F;
+    white-space: nowrap;
+    overflow: hidden;
+    max-width: 100%;
+}
+
+.dashboard-empty {
+    padding: 35px 10px;
+    text-align: center;
+    color: #958873;
+    font-size: 12px;
+}
+
+.dashboard-ranking-list {
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+    margin-top: 20px;
+}
+
+.dashboard-ranking-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 7px;
+    font-size: 12px;
+    color: #625237;
+}
+
+.dashboard-ranking-heading strong {
+    font-weight: 700;
+    color: #49391F;
+    white-space: nowrap;
+}
+
+.dashboard-progress-track {
+    height: 8px;
+    border-radius: 10px;
+    background: #F3EDDF;
+    overflow: hidden;
+}
+
+.dashboard-progress-fill {
+    height: 100%;
+    border-radius: 10px;
+    background: #A87916;
+}
+
+.dashboard-table-wrap {
+    margin-top: 15px;
+    overflow-x: auto;
+}
+
+.dashboard-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 12px;
+    min-width: 360px;
+}
+
+.dashboard-data-table th {
+    padding: 11px 9px;
+    background: #F5ECD8;
+    color: #624A25;
+    font-weight: 700;
+    border-bottom: 1px solid #E8DEC9;
+    white-space: nowrap;
+}
+
+.dashboard-data-table td {
+    padding: 11px 9px;
+    color: #625237;
+    border-bottom: 1px solid #F0E9DD;
+}
+
+.dashboard-data-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.dashboard-table-amount {
+    text-align: right;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dashboard-table-empty {
+    text-align: center !important;
+    color: #958873 !important;
+    padding: 28px !important;
+}
+
+.dashboard-inventory-panel {
+    margin-bottom: 16px;
+}
+
+.dashboard-inventory-icon {
+    color: #A87916;
+}
+
+.dashboard-inventory-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.dashboard-inventory-grid > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 14px;
+    border-radius: 9px;
+    background: #FBF8F1;
+    min-width: 0;
+}
+
+.dashboard-inventory-grid strong {
+    font-size: 22px;
+    color: #49391F;
+}
+
+.dashboard-inventory-grid span {
+    font-size: 11px;
+    color: #81745F;
+}
+
+.dashboard-inventory-grid .inventory-healthy {
+    color: #42734D;
+}
+
+.dashboard-inventory-grid .inventory-low {
+    color: #A87916;
+}
+
+.dashboard-inventory-grid .inventory-out {
+    color: #B5473C;
+}
+
+.dashboard-divider {
+    margin: 15px 0 !important;
+    border-color: #EEE6D8 !important;
+}
+
+.dashboard-footnote {
+    font-size: 11px !important;
+    color: #958873 !important;
+    line-height: 1.5 !important;
+}
+
+.dashboard-info-alert {
+    margin: 3px 0 18px;
+    border-radius: 9px !important;
+    font-size: 12px;
+}
+
+
+@media (max-width: 1150px) {
+
+    .dashboard-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-apply-button {
+        width: 100%;
+    }
+
+}
+
+
+@media (max-width: 800px) {
+
+    .dashboard-analytics-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-inventory-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .dashboard-secondary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-mini-metric:nth-child(2) {
+        border-right: 0;
+    }
+
+    .dashboard-mini-metric:nth-child(-n+2) {
+        border-bottom: 1px solid #EEE6D8;
+    }
+
+}
+
+
+@media (max-width: 560px) {
+
+    .management-dashboard-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .dashboard-refresh-button {
+        align-self: flex-end;
+    }
+
+    .dashboard-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-kpi-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+    }
+
+    .dashboard-kpi .MuiCardContent-root {
+        padding: 13px !important;
+    }
+
+    .dashboard-kpi-value {
+        font-size: 18px !important;
+    }
+
+    .dashboard-kpi-subtitle {
+        font-size: 10px !important;
+    }
+
+    .dashboard-profit-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-inventory-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .dashboard-trend-bars {
+        gap: 3px;
+    }
+
+    .dashboard-trend-label {
+        font-size: 8px;
+    }
+
+}

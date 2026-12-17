@@ -1,7 +1,7 @@
 import React from "react";
-import axios from "axios";
 import Sidebar from "./Sidebar";
 import "./SearchItem.css"
+import api from "./services/api";   
 class SearchItem extends React.Component{
     constructor(props){
         super(props);
@@ -58,7 +58,7 @@ class SearchItem extends React.Component{
     }
     handleSearch = () => {
         const searchModel=this.state;
-        axios.post(`http://localhost:8080/item/searchItem`,searchModel)
+        api.post(`/item/searchItem`,searchModel)
             .then((response) => {
                 console.log(response.data);
                 this.props.onSearchResults(response.data);

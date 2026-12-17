@@ -2,8 +2,8 @@ import React from "react";
 import { Link } from "react-router-dom";
 import MenuIcon from '@mui/icons-material/Menu';
 import Drawer from '@mui/material/Drawer';
-import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import api from "./services/api";
 
 class Sidebar extends React.Component {
   render() {
@@ -24,8 +24,8 @@ class Sidebar extends React.Component {
   }
   handleSalesClick = () => {
 
-    axios.post(
-        "http://localhost:8080/sales/start"
+    api.post(
+        "/sales/start"
     )
 
     .then((response) => {

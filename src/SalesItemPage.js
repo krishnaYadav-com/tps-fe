@@ -1,9 +1,6 @@
-import React from "react";
-import axios from "axios";
 
-import {
-    DataGrid
-} from "@mui/x-data-grid";
+import React from "react";
+import { DataGrid } from "@mui/x-data-grid";
 
 import {
     Button,
@@ -15,10 +12,15 @@ import {
     Dialog,
     DialogTitle,
     DialogContent,
-    DialogActions
+    DialogActions,
+    Snackbar,
+    Alert
 } from "@mui/material";
 
 import SearchItem from "./SearchItem";
+import api from "./services/api";
+
+const MAX_INVOICE_ITEMS = 5;
 
 
 class SalesItemPage extends React.Component {
@@ -26,558 +28,819 @@ class SalesItemPage extends React.Component {
     constructor(props) {
         super(props);
 
+        // Normalize previously selected quantities.
+        // Every selected item must have a valid quantity of at least 1.
+        const initialItems = (this.props.salesData.items || []).map(
+            (item) => {
+                const parsedQuantity = Number(item.quantity);
+
+                const quantity =
+                    Number.isFinite(parsedQuantity) && parsedQuantity >= 1
+                        ? parsedQuantity
+                        : 1;
+
+                return {
+                    ...item,
+                    quantity,
+                    amount: quantity * Number(item.rate || 0)
+                };
+            }
+        );
+
+        // Keep temporary input values separate from actual transaction data.
+        const quantityInputs = {};
+
+        initialItems.forEach((item) => {
+            quantityInputs[item.itemCode] = String(item.quantity);
+        });
+
         this.state = {
-
             itemCode: "",
-
             searchResults: [],
+            selectedItems: initialItems,
+            quantityInputs,
 
-            selectedItems:
-                this.props.salesData.items || [],
+            openSearchDialog: false,
 
-            openSearchDialog: false
+            inventoryMap: {},
+            inventoryLoaded: false,
 
+            snackbarOpen: false,
+            snackbarMessage: "",
+            snackbarSeverity: "error"
         };
-
     }
 
 
-    /*
-     * Search item by Item Code.
-     *
-     * Current backend contract only has
-     * GET /item/getAllItems, so we use that
-     * endpoint and find the requested code.
-     */
+    componentDidMount() {
+        this.loadInventory();
+    }
+
+
+    // =================================================
+    // SHOW SNACKBAR
+    // =================================================
+
+    showSnackbar = (message, severity = "error") => {
+        this.setState({
+            snackbarOpen: true,
+            snackbarMessage: message,
+            snackbarSeverity: severity
+        });
+    };
+
+
+    closeSnackbar = () => {
+        this.setState({
+            snackbarOpen: false
+        });
+    };
+
+
+    // =================================================
+    // LOAD INVENTORY
+    // =================================================
+
+    loadInventory = () => {
+        this.loadItemsWithStock()
+            .then((result) => {
+                const inventoryMap = result.inventoryMap;
+
+                this.setState((previousState) => {
+                    const updatedSelectedItems =
+                        previousState.selectedItems.map(
+                            (selectedItem) => {
+                                const availableQuantity =
+                                    inventoryMap[
+                                    Number(selectedItem.itemCode)
+                                    ];
+
+                                return {
+                                    ...selectedItem,
+                                    availableQuantity:
+                                        availableQuantity !== undefined
+                                            ? availableQuantity
+                                            : 0
+                                };
+                            }
+                        );
+
+                    return {
+                        inventoryMap,
+                        inventoryLoaded: true,
+                        selectedItems: updatedSelectedItems
+                    };
+                });
+            })
+            .catch((error) => {
+                console.error(
+                    "Error loading inventory:",
+                    error
+                );
+
+                this.setState({
+                    inventoryLoaded: false
+                });
+
+                this.showSnackbar(
+                    "Unable to load inventory information.",
+                    "error"
+                );
+            });
+    };
+
+
+    // =================================================
+    // ENRICH ITEM WITH INVENTORY
+    // =================================================
+
+    addInventoryQuantity = (item) => {
+        const availableQuantity =
+            this.state.inventoryMap[item.itemCode];
+
+        return {
+            ...item,
+            id: item.itemCode,
+            availableQuantity:
+                availableQuantity !== undefined
+                    ? availableQuantity
+                    : Number(item.availableQuantity || 0)
+        };
+    };
+
+
+    // =================================================
+    // SEARCH ITEM BY ITEM CODE
+    // =================================================
 
     handleItemCodeBlur = () => {
-
-        const itemCode =
-            this.state.itemCode;
-
+        const itemCode = this.state.itemCode;
 
         if (!itemCode) {
-
             return;
-
         }
 
+        if (!this.state.inventoryLoaded) {
+            this.loadInventory();
 
-        axios.get(
-            "http://localhost:8080/item/getAllItems"
-        )
+            this.showSnackbar(
+                "Inventory information is still loading. Please try again.",
+                "error"
+            );
 
-        .then((response) => {
+            return;
+        }
 
-            const item =
-                response.data.find(
+        this.loadItemsWithStock()
+            .then((result) => {
+                const item = result.mergedItems.find(
                     (currentItem) =>
-                        Number(
-                            currentItem.itemCode
-                        ) ===
-                        Number(itemCode)
+                        Number(currentItem.itemCode) === Number(itemCode)
                 );
 
+                if (!item) {
+                    this.showSnackbar(
+                        "Item not found.",
+                        "error"
+                    );
+                    return;
+                }
 
-            if (!item) {
-
-                alert(
-                    "Item not found."
+                this.setState({
+                    inventoryMap: result.inventoryMap,
+                    inventoryLoaded: true
+                }, () => {
+                    this.selectItem(item);
+                });
+            })
+            .catch((error) => {
+                console.error(
+                    "Item lookup error:",
+                    error
                 );
 
-                return;
-
-            }
-
-
-            this.selectItem(
-                item
-            );
-
-        })
-
-        .catch((error) => {
-
-            console.log(
-                "Item lookup error:",
-                error
-            );
-
-
-            alert(
-                "Unable to find item."
-            );
-
-        });
-
+                this.showSnackbar(
+                    "Unable to find item.",
+                    "error"
+                );
+            });
     };
 
+
+    // =================================================
+    // LOAD ALL ITEMS
+    // =================================================
 
     loadAllItems = () => {
+        this.loadItemsWithStock()
+            .then((result) => {
+                console.log(
+                    "MERGED ITEMS WITH STOCK:",
+                    result.mergedItems
+                );
 
-        axios.get(
-            "http://localhost:8080/item/getAllItems"
-        )
+                this.setState({
+                    searchResults: result.mergedItems,
+                    inventoryMap: result.inventoryMap,
+                    inventoryLoaded: true
+                });
+            })
+            .catch((error) => {
+                console.error(
+                    "Error loading items with stock:",
+                    error
+                );
 
-        .then((response) => {
-
-            this.setState({
-
-                searchResults:
-                    response.data
-
+                this.showSnackbar(
+                    "Unable to load items and inventory.",
+                    "error"
+                );
             });
-
-        })
-
-        .catch((error) => {
-
-            console.log(
-                "Error loading items:",
-                error
-            );
-
-        });
-
     };
 
 
-    openItemSearch = () => {
+    // =================================================
+    // LOAD ITEMS + INVENTORY
+    // =================================================
 
+    loadItemsWithStock = () => {
+        return api.get("/item/getAllItems")
+            .then((itemResponse) => {
+                const items = itemResponse.data || [];
+
+                return api.get("/inventory/items-with-stock")
+                    .then((inventoryResponse) => {
+                        const inventoryItems =
+                            inventoryResponse.data || [];
+
+                        const inventoryMap = {};
+
+                        inventoryItems.forEach((inventoryItem) => {
+                            inventoryMap[
+                                Number(inventoryItem.itemCode)
+                            ] = Number(
+                                inventoryItem.availableQuantity
+                            ) || 0;
+                        });
+
+                        const mergedItems = items.map((item) => {
+                            const availableQuantity =
+                                inventoryMap[Number(item.itemCode)];
+
+                            return {
+                                ...item,
+                                id: item.itemCode,
+                                availableQuantity:
+                                    availableQuantity !== undefined
+                                        ? availableQuantity
+                                        : 0
+                            };
+                        });
+
+                        return {
+                            mergedItems,
+                            inventoryMap
+                        };
+                    });
+            });
+    };
+
+
+    // =================================================
+    // OPEN ITEM SEARCH
+    // =================================================
+
+    openItemSearch = () => {
         this.loadAllItems();
 
-
         this.setState({
-
-            openSearchDialog:
-                true
-
+            openSearchDialog: true
         });
-
     };
 
 
     closeItemSearch = () => {
-
         this.setState({
-
-            openSearchDialog:
-                false
-
+            openSearchDialog: false
         });
-
     };
 
 
-    handleSearchResults = (
-        results
-    ) => {
+    // =================================================
+    // HANDLE SEARCH RESULTS
+    // =================================================
 
-        this.setState({
+    handleSearchResults = (results) => {
+        this.loadItemsWithStock()
+            .then((result) => {
+                const stockMap = result.inventoryMap;
 
-            searchResults:
-                results
+                const formattedResults = (results || []).map(
+                    (item) => {
+                        const availableQuantity =
+                            stockMap[Number(item.itemCode)];
 
-        });
+                        return {
+                            ...item,
+                            id: item.itemCode,
+                            availableQuantity:
+                                availableQuantity !== undefined
+                                    ? availableQuantity
+                                    : 0
+                        };
+                    }
+                );
 
+                this.setState({
+                    searchResults: formattedResults,
+                    inventoryMap: stockMap,
+                    inventoryLoaded: true
+                });
+            })
+            .catch((error) => {
+                console.error(
+                    "Error loading inventory for search results:",
+                    error
+                );
+            });
     };
 
 
-    renderSelectButton = (
-        params
-    ) => {
+    // =================================================
+    // SELECT BUTTON
+    // =================================================
 
+    renderSelectButton = (params) => {
         return (
-
             <Button
                 variant="contained"
                 size="small"
-                onClick={() =>
-                    this.selectItem(
-                        params.row
-                    )
-                }
+                onClick={() => this.selectItem(params.row)}
             >
                 Select
             </Button>
-
         );
-
     };
 
 
+    // =================================================
+    // SELECT ITEM
+    // =================================================
+
     selectItem = (item) => {
+
+        if (!this.state.inventoryLoaded) {
+            this.showSnackbar(
+                "Unable to verify inventory. Please try again.",
+                "error"
+            );
+            return;
+        }
+
+        if (
+            this.state.selectedItems.length >= MAX_INVOICE_ITEMS
+        ) {
+            this.showSnackbar(
+                `An invoice can contain a maximum of ${MAX_INVOICE_ITEMS} items.`,
+                "error"
+            );
+            return;
+        }
+
+        const availableQuantity = Number(
+            item.availableQuantity !== undefined
+                ? item.availableQuantity
+                : this.state.inventoryMap[item.itemCode] || 0
+        );
+
+        if (availableQuantity <= 0) {
+            this.showSnackbar(
+                "Cannot be added. Insufficient inventory.",
+                "error"
+            );
+            return;
+        }
 
         const alreadySelected =
             this.state.selectedItems.some(
                 (selectedItem) =>
-                    Number(
-                        selectedItem.itemCode
-                    ) ===
-                    Number(
-                        item.itemCode
-                    )
+                    Number(selectedItem.itemCode) ===
+                    Number(item.itemCode)
             );
-
 
         if (alreadySelected) {
-
-            alert(
-                "This item has already been selected."
+            this.showSnackbar(
+                "This item has already been selected.",
+                "error"
             );
-
             return;
-
         }
 
-
         const newItem = {
-
-            itemCode:
-                item.itemCode,
-
-            itemName:
-                item.itemName,
-
-            unitOfMeasure:
-                item.unitOfMeasure,
-
-            hsn:
-                item.hsn,
-
-            quantity:
-                1,
-
-            rate:
-                Number(item.itemRate),
-
-            gstPer:
-                Number(item.gstPer),
-
-            amount:
-                Number(item.itemRate)
-
+            itemCode: item.itemCode,
+            itemName: item.itemName,
+            unitOfMeasure: item.unitOfMeasure,
+            hsn: item.hsn,
+            quantity: 1,
+            rate: Number(item.itemRate),
+            gstPer: Number(item.gstPer),
+            amount: Number(item.itemRate),
+            availableQuantity
         };
 
-
-        this.setState({
-
+        this.setState((previousState) => ({
             selectedItems: [
-
-                ...this.state.selectedItems,
-
+                ...previousState.selectedItems,
                 newItem
-
             ],
 
-            itemCode:
-                item.itemCode,
+            quantityInputs: {
+                ...previousState.quantityInputs,
+                [item.itemCode]: "1"
+            },
 
-            openSearchDialog:
-                false
-
-        });
-
+            itemCode: item.itemCode,
+            openSearchDialog: false
+        }));
     };
 
 
-    handleQuantityChange = (
-        itemCode,
-        quantity
-    ) => {
+    // =================================================
+    // QUANTITY CHANGE
+    // =================================================
 
-        const newQuantity =
-            Number(quantity);
+    handleQuantityChange = (itemCode, quantityInput) => {
 
-
-        const updatedItems =
-            this.state.selectedItems.map(
-                (item) => {
-
-                    if (
-                        Number(
-                            item.itemCode
-                        ) ===
-                        Number(itemCode)
-                    ) {
-
-                        return {
-
-                            ...item,
-
-                            quantity:
-                                newQuantity,
-
-                            amount:
-                                newQuantity *
-                                Number(item.rate)
-
-                        };
-
-                    }
-
-
-                    return item;
-
-                }
+        const selectedItem =
+            this.state.selectedItems.find(
+                (item) =>
+                    Number(item.itemCode) === Number(itemCode)
             );
 
+        if (!selectedItem) {
+            return;
+        }
 
-        this.setState({
+        /*
+         * IMPORTANT:
+         * When the user deletes the existing number, keep the
+         * input temporarily blank.
+         *
+         * Do not change the actual transaction quantity to zero.
+         */
 
-            selectedItems:
-                updatedItems
+        if (quantityInput === "") {
 
-        });
+            this.setState((previousState) => ({
+                quantityInputs: {
+                    ...previousState.quantityInputs,
+                    [itemCode]: ""
+                }
+            }));
 
-    };
+            return;
+        }
 
+        const newQuantity = Number(quantityInput);
 
-    handleRateChange = (
-        itemCode,
-        rate
-    ) => {
+        /*
+         * Reject zero, negative and invalid quantities.
+         * The controlled input will retain the last valid value.
+         */
 
-        const newRate =
-            Number(rate);
+        if (
+            !Number.isFinite(newQuantity) ||
+            newQuantity < 1
+        ) {
+            this.showSnackbar(
+                "Quantity must be at least 1.",
+                "error"
+            );
+            return;
+        }
 
+        const availableQuantity = Number(
+            selectedItem.availableQuantity !== undefined
+                ? selectedItem.availableQuantity
+                : this.state.inventoryMap[selectedItem.itemCode] || 0
+        );
+
+        if (newQuantity > availableQuantity) {
+            this.showSnackbar(
+                `Insufficient inventory. Available quantity: ${availableQuantity}`,
+                "error"
+            );
+            return;
+        }
 
         const updatedItems =
-            this.state.selectedItems.map(
-                (item) => {
+            this.state.selectedItems.map((item) => {
 
-                    if (
-                        Number(
-                            item.itemCode
-                        ) ===
-                        Number(itemCode)
-                    ) {
-
-                        return {
-
-                            ...item,
-
-                            rate:
-                                newRate,
-
-                            amount:
-                                Number(item.quantity) *
-                                newRate
-
-                        };
-
-                    }
-
-
-                    return item;
-
+                if (
+                    Number(item.itemCode) === Number(itemCode)
+                ) {
+                    return {
+                        ...item,
+                        quantity: newQuantity,
+                        amount:
+                            newQuantity * Number(item.rate)
+                    };
                 }
-            );
 
+                return item;
+            });
 
-        this.setState({
+        this.setState((previousState) => ({
+            selectedItems: updatedItems,
 
-            selectedItems:
-                updatedItems
-
-        });
-
+            quantityInputs: {
+                ...previousState.quantityInputs,
+                [itemCode]: quantityInput
+            }
+        }));
     };
 
 
-    removeItem = (
-        itemCode
-    ) => {
+    // =================================================
+    // QUANTITY FIELD BLUR
+    // =================================================
+
+    handleQuantityBlur = (itemCode) => {
+
+        const selectedItem =
+            this.state.selectedItems.find(
+                (item) =>
+                    Number(item.itemCode) === Number(itemCode)
+            );
+
+        if (!selectedItem) {
+            return;
+        }
+
+        const inputValue =
+            this.state.quantityInputs[itemCode];
+
+        /*
+         * If the user leaves the field empty, restore the
+         * last valid transaction quantity.
+         */
+
+        if (
+            inputValue === undefined ||
+            inputValue === ""
+        ) {
+            this.setState((previousState) => ({
+                quantityInputs: {
+                    ...previousState.quantityInputs,
+                    [itemCode]: String(selectedItem.quantity)
+                }
+            }));
+        }
+    };
+
+
+    // =================================================
+    // RATE CHANGE
+    // =================================================
+
+    handleRateChange = (itemCode, rate) => {
+        const newRate = Number(rate);
+
+        const updatedItems =
+            this.state.selectedItems.map((item) => {
+                if (
+                    Number(item.itemCode) === Number(itemCode)
+                ) {
+                    return {
+                        ...item,
+                        rate: newRate,
+                        amount:
+                            Number(item.quantity) * newRate
+                    };
+                }
+
+                return item;
+            });
+
+        this.setState({
+            selectedItems: updatedItems
+        });
+    };
+
+
+    // =================================================
+    // REMOVE ITEM
+    // =================================================
+
+    removeItem = (itemCode) => {
 
         const updatedItems =
             this.state.selectedItems.filter(
                 (item) =>
-                    Number(
-                        item.itemCode
-                    ) !==
-                    Number(itemCode)
+                    Number(item.itemCode) !== Number(itemCode)
             );
 
+        const updatedQuantityInputs = {
+            ...this.state.quantityInputs
+        };
+
+        delete updatedQuantityInputs[itemCode];
 
         this.setState({
-
-            selectedItems:
-                updatedItems
-
+            selectedItems: updatedItems,
+            quantityInputs: updatedQuantityInputs
         });
-
     };
 
+
+    // =================================================
+    // CALCULATE SUBTOTAL
+    // =================================================
 
     calculateSubtotal = () => {
 
         let subtotal = 0;
 
-
-        this.state.selectedItems.forEach(
-            (item) => {
-
-                subtotal +=
-                    Number(item.quantity) *
-                    Number(item.rate);
-
-            }
-        );
-
+        this.state.selectedItems.forEach((item) => {
+            subtotal +=
+                Number(item.quantity) * Number(item.rate);
+        });
 
         return subtotal;
-
     };
 
+
+    // =================================================
+    // HANDLE NEXT
+    // =================================================
 
     handleNext = () => {
 
-    if (
-        this.state.selectedItems.length === 0
-    ) {
+        if (this.state.selectedItems.length < 1) {
+            this.showSnackbar(
+                "Please select at least one item.",
+                "error"
+            );
+            return;
+        }
 
-        alert(
-            "Please select at least one item."
-        );
+        if (
+            this.state.selectedItems.length > MAX_INVOICE_ITEMS
+        ) {
+            this.showSnackbar(
+                `An invoice can contain a maximum of ${MAX_INVOICE_ITEMS} items. Remove the extra items before continuing.`,
+                "error"
+            );
+            return;
+        }
 
-        return;
-    }
+        for (const item of this.state.selectedItems) {
 
+            const quantity = Number(item.quantity);
 
-    const inventoryRequest = {
+            const quantityInput =
+                this.state.quantityInputs[item.itemCode];
 
-        transactionId:
-            this.props.salesData.transactionId,
+            const availableQuantity = Number(
+                item.availableQuantity !== undefined
+                    ? item.availableQuantity
+                    : this.state.inventoryMap[item.itemCode] || 0
+            );
 
-        items:
-            this.state.selectedItems.map(
-                (item) => {
+            if (
+                quantityInput === "" ||
+                quantity < 1 ||
+                !Number.isFinite(quantity)
+            ) {
+                this.showSnackbar(
+                    `Please enter a valid quantity for item ${item.itemCode}.`,
+                    "error"
+                );
+                return;
+            }
 
-                    return {
-                        itemCode:
-                            item.itemCode,
+            if (quantity > availableQuantity) {
+                this.showSnackbar(
+                    `Insufficient inventory for item ${item.itemCode}. Available quantity: ${availableQuantity}`,
+                    "error"
+                );
+                return;
+            }
+        }
 
-                        quantity:
-                            item.quantity
-                    };
+        const inventoryRequest = {
+            transactionId: this.props.salesData.transactionId,
 
+            items: this.state.selectedItems.map((item) => ({
+                itemCode: item.itemCode,
+                quantity: item.quantity
+            }))
+        };
+
+        api.post(
+            "/inventory/validate",
+            inventoryRequest
+        )
+            .then(() => {
+
+                this.props.saveStepAndNext(
+                    {
+                        items: this.state.selectedItems
+                    },
+                    {
+                        items: this.state.selectedItems
+                    }
+                );
+
+            })
+            .catch((error) => {
+
+                console.error(
+                    "Inventory validation failed:",
+                    error
+                );
+
+                let message = "Unable to validate inventory.";
+
+                if (
+                    error.response &&
+                    error.response.data
+                ) {
+                    if (
+                        typeof error.response.data === "string"
+                    ) {
+                        message = error.response.data;
+                    } else if (error.response.data.message) {
+                        message = error.response.data.message;
+                    }
                 }
-            )
+
+                this.showSnackbar(message, "error");
+
+            });
     };
 
 
-    axios.post(
-        "http://localhost:8080/inventory/validate",
-        inventoryRequest
-    )
-        .then(() => {
-
-            /*
-             * Inventory is available.
-             * Now proceed with the normal Step 3 save.
-             */
-
-            this.props.saveStepAndNext(
-
-                {
-                    items:
-                        this.state.selectedItems
-                },
-
-                {
-                    items:
-                        this.state.selectedItems
-                }
-
-            );
-
-        })
-        .catch((error) => {
-
-            console.log(
-                "Inventory validation failed:",
-                error
-            );
-
-
-            let message =
-                "Unable to validate inventory.";
-
-
-            if (
-                error.response &&
-                error.response.data
-            ) {
-
-                message =
-                    error.response.data;
-
-            }
-
-
-            alert(message);
-
-        });
-
-};
-
+    // =================================================
+    // RENDER
+    // =================================================
 
     render() {
 
         const columns = [
-
             {
                 field: "itemCode",
                 headerName: "Item Code",
                 width: 120
             },
-
             {
                 field: "itemName",
                 headerName: "Item Name",
                 width: 220
             },
-
             {
                 field: "unitOfMeasure",
                 headerName: "UOM",
                 width: 100
             },
-
             {
                 field: "hsn",
                 headerName: "HSN",
                 width: 140
             },
-
             {
                 field: "itemRate",
                 headerName: "Rate",
                 width: 120
             },
-
             {
                 field: "gstPer",
                 headerName: "GST %",
                 width: 100
             },
-
+            {
+                field: "availableQuantity",
+                headerName: "Available Qty",
+                width: 140,
+                renderCell: (params) => {
+                    const quantity = Number(params.value || 0);
+                    return <span>{quantity}</span>;
+                }
+            },
             {
                 field: "select",
                 headerName: "Action",
                 width: 120,
                 sortable: false,
                 filterable: false,
-                renderCell:
-                    this.renderSelectButton
+                renderCell: this.renderSelectButton
             }
-
         ];
 
-
         return (
-
             <div className="sales-card">
+
+                {/* PAGE TITLE */}
 
                 <Typography
                     variant="h5"
@@ -598,7 +861,8 @@ class SalesItemPage extends React.Component {
                     }}
                 >
                     Select items and enter the transaction
-                    quantity and rate.
+                    quantity and rate. An invoice must contain
+                    1 to 5 items.
                 </Typography>
 
 
@@ -607,12 +871,10 @@ class SalesItemPage extends React.Component {
                 <Card
                     elevation={0}
                     style={{
-                        border:
-                            "1px solid #e2e8f0",
+                        border: "1px solid #e2e8f0",
                         borderRadius: "10px"
                     }}
                 >
-
                     <CardContent>
 
                         <Typography
@@ -625,14 +887,12 @@ class SalesItemPage extends React.Component {
                             Item Selection
                         </Typography>
 
-
                         <Divider
                             style={{
                                 marginTop: "15px",
                                 marginBottom: "20px"
                             }}
                         />
-
 
                         <div
                             style={{
@@ -646,31 +906,21 @@ class SalesItemPage extends React.Component {
                                 label="Item Code"
                                 type="number"
                                 size="small"
-                                value={
-                                    this.state.itemCode
-                                }
+                                value={this.state.itemCode}
                                 onChange={(event) =>
                                     this.setState({
-
-                                        itemCode:
-                                            event.target.value
-
+                                        itemCode: event.target.value
                                     })
                                 }
-                                onBlur={
-                                    this.handleItemCodeBlur
-                                }
+                                onBlur={this.handleItemCodeBlur}
                                 style={{
                                     width: "200px"
                                 }}
                             />
 
-
                             <Button
                                 variant="contained"
-                                onClick={
-                                    this.openItemSearch
-                                }
+                                onClick={this.openItemSearch}
                             >
                                 Search Item
                             </Button>
@@ -678,7 +928,6 @@ class SalesItemPage extends React.Component {
                         </div>
 
                     </CardContent>
-
                 </Card>
 
 
@@ -688,24 +937,47 @@ class SalesItemPage extends React.Component {
                     elevation={0}
                     style={{
                         marginTop: "20px",
-                        border:
-                            "1px solid #e2e8f0",
+                        border: "1px solid #e2e8f0",
                         borderRadius: "10px"
                     }}
                 >
 
                     <CardContent>
 
-                        <Typography
-                            variant="h6"
+                        <div
                             style={{
-                                fontWeight: 600,
-                                color: "#1e293b"
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                flexWrap: "wrap",
+                                gap: "10px"
                             }}
                         >
-                            Selected Items
-                        </Typography>
 
+                            <Typography
+                                variant="h6"
+                                style={{
+                                    fontWeight: 600,
+                                    color: "#1e293b"
+                                }}
+                            >
+                                Selected Items
+                            </Typography>
+
+                            <Typography
+                                variant="body2"
+                                style={{
+                                    color:
+                                        this.state.selectedItems.length >= MAX_INVOICE_ITEMS
+                                            ? "#b91c1c"
+                                            : "#64748b",
+                                    fontWeight: 600
+                                }}
+                            >
+                                {this.state.selectedItems.length} / {MAX_INVOICE_ITEMS} items
+                            </Typography>
+
+                        </div>
 
                         <Divider
                             style={{
@@ -714,311 +986,238 @@ class SalesItemPage extends React.Component {
                             }}
                         />
 
+                        {this.state.selectedItems.length === 0 ? (
 
-                        {
-                            this.state.selectedItems.length ===
-                            0
-                                ? (
+                            <Typography
+                                variant="body2"
+                                style={{
+                                    color: "#64748b",
+                                    padding: "20px 0"
+                                }}
+                            >
+                                No items selected yet. Select at least
+                                one item to continue.
+                            </Typography>
 
-                                    <Typography
-                                        variant="body2"
-                                        style={{
-                                            color:
-                                                "#64748b",
-                                            padding:
-                                                "20px 0"
-                                        }}
-                                    >
-                                        No items selected yet.
-                                    </Typography>
+                        ) : (
 
-                                )
-                                : (
+                            <div style={{ overflowX: "auto" }}>
 
-                                    <div
-                                        style={{
-                                            overflowX:
-                                                "auto"
-                                        }}
-                                    >
-
-                                        <table
-                                            style={{
-                                                width:
-                                                    "100%",
-                                                borderCollapse:
-                                                    "collapse",
-                                                minWidth:
-                                                    "950px"
-                                            }}
-                                        >
-
-                                            <thead>
-
-                                                <tr>
-
-                                                    <th style={
-                                                        this.headerStyle
-                                                    }>
-                                                        Item Code
-                                                    </th>
-
-                                                    <th style={
-                                                        this.headerStyle
-                                                    }>
-                                                        Item Name
-                                                    </th>
-
-                                                    <th style={
-                                                        this.headerStyle
-                                                    }>
-                                                        UOM
-                                                    </th>
-
-                                                    <th style={
-                                                        this.headerStyle
-                                                    }>
-                                                        Qty
-                                                    </th>
-
-                                                    <th style={
-                                                        this.headerStyle
-                                                    }>
-                                                        Rate
-                                                    </th>
-
-                                                    <th style={
-                                                        this.headerStyle
-                                                    }>
-                                                        GST %
-                                                    </th>
-
-                                                    <th style={
-                                                        this.headerStyle
-                                                    }>
-                                                        Sub Amount
-                                                    </th>
-
-                                                    <th style={
-                                                        this.headerStyle
-                                                    }>
-                                                        Action
-                                                    </th>
-
-                                                </tr>
-
-                                            </thead>
-
-
-                                            <tbody>
-
-                                                {
-                                                    this.state
-                                                        .selectedItems
-                                                        .map(
-                                                            (item) => (
-
-                                                                <tr
-                                                                    key={
-                                                                        item.itemCode
-                                                                    }
-                                                                >
-
-                                                                    <td style={
-                                                                        this.cellStyle
-                                                                    }>
-                                                                        {
-                                                                            item.itemCode
-                                                                        }
-                                                                    </td>
-
-
-                                                                    <td style={
-                                                                        this.cellStyle
-                                                                    }>
-                                                                        {
-                                                                            item.itemName
-                                                                        }
-                                                                    </td>
-
-
-                                                                    <td style={
-                                                                        this.cellStyle
-                                                                    }>
-                                                                        {
-                                                                            item.unitOfMeasure
-                                                                        }
-                                                                    </td>
-
-
-                                                                    <td style={
-                                                                        this.cellStyle
-                                                                    }>
-
-                                                                        <TextField
-                                                                            type="number"
-                                                                            size="small"
-                                                                            value={
-                                                                                item.quantity
-                                                                            }
-                                                                            inputProps={{
-                                                                                min: 1
-                                                                            }}
-                                                                            onChange={
-                                                                                (event) =>
-                                                                                    this.handleQuantityChange(
-
-                                                                                        item.itemCode,
-
-                                                                                        event.target.value
-
-                                                                                    )
-                                                                            }
-                                                                            style={{
-                                                                                width:
-                                                                                    "85px"
-                                                                            }}
-                                                                        />
-
-                                                                    </td>
-
-
-                                                                    <td style={
-                                                                        this.cellStyle
-                                                                    }>
-
-                                                                        <TextField
-                                                                            type="number"
-                                                                            size="small"
-                                                                            value={
-                                                                                item.rate
-                                                                            }
-                                                                            inputProps={{
-                                                                                min: 0,
-                                                                                step:
-                                                                                    "0.01"
-                                                                            }}
-                                                                            onChange={
-                                                                                (event) =>
-                                                                                    this.handleRateChange(
-
-                                                                                        item.itemCode,
-
-                                                                                        event.target.value
-
-                                                                                    )
-                                                                            }
-                                                                            style={{
-                                                                                width:
-                                                                                    "110px"
-                                                                            }}
-                                                                        />
-
-                                                                    </td>
-
-
-                                                                    <td style={
-                                                                        this.cellStyle
-                                                                    }>
-                                                                        {
-                                                                            item.gstPer
-                                                                        }%
-                                                                    </td>
-
-
-                                                                    <td
-                                                                        style={{
-                                                                            ...this.cellStyle,
-                                                                            fontWeight:
-                                                                                600
-                                                                        }}
-                                                                    >
-
-                                                                        ₹{" "}
-
-                                                                        {
-                                                                            (
-                                                                                Number(
-                                                                                    item.quantity
-                                                                                ) *
-                                                                                Number(
-                                                                                    item.rate
-                                                                                )
-                                                                            ).toFixed(
-                                                                                2
-                                                                            )
-                                                                        }
-
-                                                                    </td>
-
-
-                                                                    <td style={
-                                                                        this.cellStyle
-                                                                    }>
-
-                                                                        <Button
-                                                                            color="error"
-                                                                            size="small"
-                                                                            onClick={() =>
-                                                                                this.removeItem(
-                                                                                    item.itemCode
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            Remove
-                                                                        </Button>
-
-                                                                    </td>
-
-                                                                </tr>
-
-                                                            )
-                                                        )
-                                                }
-
-                                            </tbody>
-
-                                        </table>
-
-                                    </div>
-
-                                )
-                        }
-
-
-                        {
-                            this.state.selectedItems.length >
-                            0 && (
-
-                                <div
+                                <table
                                     style={{
-                                        marginTop: "20px",
-                                        paddingTop: "15px",
-                                        borderTop:
-                                            "1px solid #e2e8f0",
-                                        textAlign:
-                                            "right"
+                                        width: "100%",
+                                        borderCollapse: "collapse",
+                                        minWidth: "950px"
                                     }}
                                 >
 
-                                    <Typography
-                                        variant="h6"
-                                        style={{
-                                            fontWeight: 600
-                                        }}
-                                    >
-                                        Subtotal: ₹{" "}
-                                        {
-                                            this
-                                                .calculateSubtotal()
-                                                .toFixed(2)
-                                        }
-                                    </Typography>
+                                    <thead>
 
-                                </div>
+                                        <tr>
 
-                            )
-                        }
+                                            <th style={this.headerStyle}>
+                                                Item Code
+                                            </th>
+
+                                            <th style={this.headerStyle}>
+                                                Item Name
+                                            </th>
+
+                                            <th style={this.headerStyle}>
+                                                UOM
+                                            </th>
+
+                                            <th style={this.headerStyle}>
+                                                Qty
+                                            </th>
+
+                                            <th style={this.headerStyle}>
+                                                Rate
+                                            </th>
+
+                                            <th style={this.headerStyle}>
+                                                GST %
+                                            </th>
+
+                                            <th style={this.headerStyle}>
+                                                Sub Amount
+                                            </th>
+
+                                            <th style={this.headerStyle}>
+                                                Action
+                                            </th>
+
+                                        </tr>
+
+                                    </thead>
+
+                                    <tbody>
+
+                                        {this.state.selectedItems.map(
+                                            (item) => (
+
+                                                <tr key={item.itemCode}>
+
+                                                    <td style={this.cellStyle}>
+                                                        {item.itemCode}
+                                                    </td>
+
+                                                    <td style={this.cellStyle}>
+                                                        {item.itemName}
+                                                    </td>
+
+                                                    <td style={this.cellStyle}>
+                                                        {item.unitOfMeasure}
+                                                    </td>
+
+                                                    <td style={this.cellStyle}>
+
+
+                                                        <TextField
+                                                            type="number"
+                                                            size="small"
+                                                            value={
+                                                                this.state.quantityInputs[item.itemCode] !== undefined
+                                                                    ? this.state.quantityInputs[item.itemCode]
+                                                                    : String(item.quantity)
+                                                            }
+                                                            inputProps={{
+                                                                min: 1,
+                                                                step: 1,
+                                                                max:
+                                                                    item.availableQuantity !== undefined
+                                                                        ? item.availableQuantity
+                                                                        : undefined,
+
+                                                                // Prevent mouse-wheel and trackpad quantity changes.
+                                                                // Blur the input without preventing normal page scrolling.
+                                                                onWheel: (event) => {
+                                                                    event.currentTarget.blur();
+                                                                },
+
+                                                                // Prevent keyboard arrow keys from changing quantity.
+                                                                // The actual spinner buttons remain functional.
+                                                                onKeyDown: (event) => {
+                                                                    if (
+                                                                        event.key === "ArrowUp" ||
+                                                                        event.key === "ArrowDown"
+                                                                    ) {
+                                                                        event.preventDefault();
+                                                                    }
+                                                                }
+                                                            }}
+                                                            onFocus={(event) => {
+                                                                // Select the existing quantity when clicked.
+                                                                event.target.select();
+                                                            }}
+                                                            onChange={(event) =>
+                                                                this.handleQuantityChange(
+                                                                    item.itemCode,
+                                                                    event.target.value
+                                                                )
+                                                            }
+                                                            onBlur={() =>
+                                                                this.handleQuantityBlur(item.itemCode)
+                                                            }
+                                                            style={{
+                                                                width: "85px"
+                                                            }}
+                                                        />
+
+
+                                                    </td>
+
+                                                    <td style={this.cellStyle}>
+
+                                                        <TextField
+                                                            type="number"
+                                                            size="small"
+                                                            value={item.rate}
+                                                            inputProps={{
+                                                                min: 0,
+                                                                step: "0.01"
+                                                            }}
+                                                            onChange={(event) =>
+                                                                this.handleRateChange(
+                                                                    item.itemCode,
+                                                                    event.target.value
+                                                                )
+                                                            }
+                                                            style={{
+                                                                width: "110px"
+                                                            }}
+                                                        />
+
+                                                    </td>
+
+                                                    <td style={this.cellStyle}>
+                                                        {item.gstPer}%
+                                                    </td>
+
+                                                    <td
+                                                        style={{
+                                                            ...this.cellStyle,
+                                                            fontWeight: 600
+                                                        }}
+                                                    >
+                                                        ₹{" "}
+                                                        {(
+                                                            Number(item.quantity) *
+                                                            Number(item.rate)
+                                                        ).toFixed(2)}
+                                                    </td>
+
+                                                    <td style={this.cellStyle}>
+
+                                                        <Button
+                                                            color="error"
+                                                            size="small"
+                                                            onClick={() =>
+                                                                this.removeItem(item.itemCode)
+                                                            }
+                                                        >
+                                                            Remove
+                                                        </Button>
+
+                                                    </td>
+
+                                                </tr>
+
+                                            )
+                                        )}
+
+                                    </tbody>
+
+                                </table>
+
+                            </div>
+
+                        )}
+
+                        {this.state.selectedItems.length > 0 && (
+
+                            <div
+                                style={{
+                                    marginTop: "20px",
+                                    paddingTop: "15px",
+                                    borderTop: "1px solid #e2e8f0",
+                                    textAlign: "right"
+                                }}
+                            >
+
+                                <Typography
+                                    variant="h6"
+                                    style={{
+                                        fontWeight: 600
+                                    }}
+                                >
+                                    Subtotal: ₹{" "}
+                                    {this.calculateSubtotal().toFixed(2)}
+                                </Typography>
+
+                            </div>
+
+                        )}
 
                     </CardContent>
 
@@ -1028,12 +1227,8 @@ class SalesItemPage extends React.Component {
                 {/* ITEM SEARCH DIALOG */}
 
                 <Dialog
-                    open={
-                        this.state.openSearchDialog
-                    }
-                    onClose={
-                        this.closeItemSearch
-                    }
+                    open={this.state.openSearchDialog}
+                    onClose={this.closeItemSearch}
                     fullWidth
                     maxWidth="lg"
                 >
@@ -1042,15 +1237,11 @@ class SalesItemPage extends React.Component {
                         Search Item
                     </DialogTitle>
 
-
                     <DialogContent>
 
                         <SearchItem
-                            onSearchResults={
-                                this.handleSearchResults
-                            }
+                            onSearchResults={this.handleSearchResults}
                         />
-
 
                         <div
                             style={{
@@ -1062,13 +1253,11 @@ class SalesItemPage extends React.Component {
                                 variant="subtitle1"
                                 style={{
                                     fontWeight: 600,
-                                    marginBottom:
-                                        "10px"
+                                    marginBottom: "10px"
                                 }}
                             >
                                 Item List
                             </Typography>
-
 
                             <div
                                 style={{
@@ -1078,26 +1267,10 @@ class SalesItemPage extends React.Component {
                             >
 
                                 <DataGrid
-
-                                    rows={
-                                        this.state.searchResults
-                                    }
-
-                                    columns={
-                                        columns
-                                    }
-
-                                    getRowId={
-                                        (row) =>
-                                            row.itemCode
-                                    }
-
-                                    pageSizeOptions={[
-                                        5,
-                                        10,
-                                        20
-                                    ]}
-
+                                    rows={this.state.searchResults}
+                                    columns={columns}
+                                    getRowId={(row) => row.itemCode}
+                                    pageSizeOptions={[5, 10, 20]}
                                 />
 
                             </div>
@@ -1106,14 +1279,9 @@ class SalesItemPage extends React.Component {
 
                     </DialogContent>
 
-
                     <DialogActions>
 
-                        <Button
-                            onClick={
-                                this.closeItemSearch
-                            }
-                        >
+                        <Button onClick={this.closeItemSearch}>
                             Close
                         </Button>
 
@@ -1122,32 +1290,52 @@ class SalesItemPage extends React.Component {
                 </Dialog>
 
 
+                {/* SNACKBAR */}
+
+                <Snackbar
+                    open={this.state.snackbarOpen}
+                    autoHideDuration={4000}
+                    onClose={this.closeSnackbar}
+                    anchorOrigin={{
+                        vertical: "top",
+                        horizontal: "center"
+                    }}
+                >
+
+                    <Alert
+                        onClose={this.closeSnackbar}
+                        severity={this.state.snackbarSeverity}
+                        variant="filled"
+                        sx={{
+                            width: "100%"
+                        }}
+                    >
+                        {this.state.snackbarMessage}
+                    </Alert>
+
+                </Snackbar>
+
+
                 {/* NAVIGATION */}
 
                 <div
                     style={{
                         marginTop: "25px",
                         display: "flex",
-                        justifyContent:
-                            "space-between"
+                        justifyContent: "space-between"
                     }}
                 >
 
                     <Button
                         variant="outlined"
-                        onClick={
-                            this.props.previousStep
-                        }
+                        onClick={this.props.previousStep}
                     >
                         Back
                     </Button>
 
-
                     <Button
                         variant="contained"
-                        onClick={
-                            this.handleNext
-                        }
+                        onClick={this.handleNext}
                     >
                         Next
                     </Button>
@@ -1155,51 +1343,34 @@ class SalesItemPage extends React.Component {
                 </div>
 
             </div>
-
         );
-
     }
 
 
+    // =================================================
+    // TABLE HEADER STYLE
+    // =================================================
+
     headerStyle = {
-
         textAlign: "left",
-
-        padding:
-            "12px 10px",
-
-        backgroundColor:
-            "#f8fafc",
-
-        color:
-            "#475569",
-
-        fontSize:
-            "13px",
-
-        fontWeight:
-            600,
-
-        borderBottom:
-            "1px solid #e2e8f0"
-
+        padding: "12px 10px",
+        backgroundColor: "#f8fafc",
+        color: "#475569",
+        fontSize: "13px",
+        fontWeight: 600,
+        borderBottom: "1px solid #e2e8f0"
     };
 
 
+    // =================================================
+    // TABLE CELL STYLE
+    // =================================================
+
     cellStyle = {
-
-        padding:
-            "12px 10px",
-
-        color:
-            "#334155",
-
-        fontSize:
-            "14px",
-
-        borderBottom:
-            "1px solid #f1f5f9"
-
+        padding: "12px 10px",
+        color: "#334155",
+        fontSize: "14px",
+        borderBottom: "1px solid #f1f5f9"
     };
 
 }
