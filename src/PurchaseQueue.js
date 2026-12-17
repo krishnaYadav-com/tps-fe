@@ -1,11 +1,14 @@
+
 import React from "react";
-import axios from "axios";
+import api from "./services/api";
 
 import {
     Button,
     Card,
     CardContent,
-    Typography
+    Typography,
+    Alert,
+    Snackbar
 } from "@mui/material";
 
 import { DataGrid } from "@mui/x-data-grid";
@@ -20,14 +23,14 @@ class PurchaseQueuePage extends React.Component {
         super(props);
 
         this.state = {
-
             transactions: [],
-
             loading: true,
-
             error: "",
 
-            newTransactionId: null
+            newTransactionId: null,
+
+            snackbarOpen: false,
+            snackbarMessage: ""
         };
     }
 
@@ -35,14 +38,39 @@ class PurchaseQueuePage extends React.Component {
     componentDidMount() {
 
         this.loadPurchaseTransactions();
+
+        // Check whether the summary page sent a success message.
+        const message = sessionStorage.getItem(
+            "purchaseQueueSnackbar"
+        );
+
+        if (message) {
+
+            sessionStorage.removeItem(
+                "purchaseQueueSnackbar"
+            );
+
+            this.setState({
+                snackbarOpen: true,
+                snackbarMessage: message
+            });
+        }
     }
 
 
+    // ============================================================
+    // LOAD PURCHASE TRANSACTIONS
+    // ============================================================
+
     loadPurchaseTransactions = () => {
 
-        axios.get(
-            "http://localhost:8080/purchase/queue"
-        )
+        this.setState({
+            loading: true,
+            error: ""
+        });
+
+        api.get("/purchase/queue")
+
             .then((response) => {
 
                 console.log(
@@ -51,33 +79,62 @@ class PurchaseQueuePage extends React.Component {
                 );
 
                 this.setState({
-                    transactions: response.data,
-                    loading: false
+                    transactions: Array.isArray(response.data)
+                        ? response.data
+                        : [],
+                    loading: false,
+                    error: ""
                 });
 
             })
+
             .catch((error) => {
 
-                console.log(
+                console.error(
                     "Unable to load Purchase transactions:",
                     error
                 );
 
+                let message =
+                    "Unable to load Purchase transactions.";
+
+                if (error.response?.status === 401) {
+
+                    message =
+                        "Your session has expired or is invalid. Please log in again.";
+
+                } else if (error.response?.status === 403) {
+
+                    message =
+                        "You do not have permission to view Purchase transactions.";
+
+                } else if (error.response?.data) {
+
+                    if (typeof error.response.data === "string") {
+                        message = error.response.data;
+                    } else if (error.response.data.message) {
+                        message = error.response.data.message;
+                    }
+                }
+
                 this.setState({
+                    transactions: [],
                     loading: false,
-                    error:
-                        "Unable to load Purchase transactions."
+                    error: message
                 });
 
             });
     };
 
 
+    // ============================================================
+    // START A NEW PURCHASE
+    // ============================================================
+
     handleNewPurchase = () => {
 
-        axios.post(
-            "http://localhost:8080/purchase/start"
-        )
+        api.post("/purchase/start")
+
             .then((response) => {
 
                 console.log(
@@ -88,28 +145,85 @@ class PurchaseQueuePage extends React.Component {
                 const transactionId =
                     response.data.transactionId;
 
+                if (!transactionId) {
+
+                    this.setState({
+                        snackbarOpen: true,
+                        snackbarMessage:
+                            "Purchase transaction was created, but its transaction ID was not returned."
+                    });
+
+                    return;
+                }
+
                 this.setState({
-                    newTransactionId:
-                        transactionId
+                    newTransactionId: transactionId
                 });
 
             })
+
             .catch((error) => {
 
-                console.log(
+                console.error(
                     "Unable to create new Purchase:",
                     error
                 );
 
-                alert(
-                    "Unable to create new Purchase transaction."
-                );
+                let message =
+                    "Unable to create new Purchase transaction.";
+
+                if (error.response?.status === 401) {
+
+                    message =
+                        "Your session has expired. Please log in again.";
+
+                } else if (error.response?.status === 403) {
+
+                    message =
+                        "You do not have permission to create Purchase transactions.";
+
+                } else if (error.response?.data) {
+
+                    if (typeof error.response.data === "string") {
+                        message = error.response.data;
+                    } else if (error.response.data.message) {
+                        message = error.response.data.message;
+                    }
+                }
+
+                this.setState({
+                    snackbarOpen: true,
+                    snackbarMessage: message
+                });
 
             });
     };
 
 
+    // ============================================================
+    // CLOSE SNACKBAR
+    // ============================================================
+
+    handleSnackbarClose = (event, reason) => {
+
+        if (reason === "clickaway") {
+            return;
+        }
+
+        this.setState({
+            snackbarOpen: false
+        });
+    };
+
+
+    // ============================================================
+    // RENDER
+    // ============================================================
+
     render() {
+
+        // Redirect only after the New Purchase button creates
+        // a transaction successfully.
 
         if (this.state.newTransactionId) {
 
@@ -176,28 +290,23 @@ class PurchaseQueuePage extends React.Component {
                 renderCell: (params) => {
 
                     return (
-
                         <Link
-                            to={
-                                `/purchases/${params.row.transactionId}`
-                            }
+                            to={`/purchases/${params.row.transactionId}`}
                             style={{
-                                textDecoration:
-                                    "none"
+                                textDecoration: "none"
                             }}
                         >
-
                             <Button
                                 variant="outlined"
                                 size="small"
                             >
                                 Open
                             </Button>
-
                         </Link>
                     );
                 }
             }
+
         ];
 
 
@@ -218,11 +327,10 @@ class PurchaseQueuePage extends React.Component {
                                 Purchase Transactions
                             </Typography>
 
+
                             <Button
                                 variant="contained"
-                                onClick={
-                                    this.handleNewPurchase
-                                }
+                                onClick={this.handleNewPurchase}
                             >
                                 New Purchase
                             </Button>
@@ -232,41 +340,25 @@ class PurchaseQueuePage extends React.Component {
 
                         {this.state.error && (
 
-                            <Typography
-                                color="error"
-                                style={{
+                            <Alert
+                                severity="error"
+                                sx={{
                                     marginBottom: "15px"
                                 }}
                             >
                                 {this.state.error}
-                            </Typography>
+                            </Alert>
 
                         )}
 
 
                         <DataGrid
-                            rows={
-                                this.state.transactions
-                            }
-
+                            rows={this.state.transactions}
                             columns={columns}
-
-                            getRowId={(row) =>
-                                row.transactionId
-                            }
-
-                            loading={
-                                this.state.loading
-                            }
-
+                            getRowId={(row) => row.transactionId}
+                            loading={this.state.loading}
                             autoHeight
-
-                            pageSizeOptions={[
-                                10,
-                                25,
-                                50
-                            ]}
-
+                            pageSizeOptions={[10, 25, 50]}
                             initialState={{
                                 pagination: {
                                     paginationModel: {
@@ -275,16 +367,50 @@ class PurchaseQueuePage extends React.Component {
                                     }
                                 }
                             }}
-
                         />
 
                     </CardContent>
 
                 </Card>
 
+
+                {/* ================================================= */}
+                {/* SUCCESS / ERROR SNACKBAR */}
+                {/* ================================================= */}
+
+                <Snackbar
+                    open={this.state.snackbarOpen}
+                    autoHideDuration={5000}
+                    onClose={this.handleSnackbarClose}
+                    anchorOrigin={{
+                        vertical: "top",
+                        horizontal: "center"
+                    }}
+                >
+
+                    <Alert
+                        onClose={this.handleSnackbarClose}
+                        severity={
+                            this.state.snackbarMessage.startsWith(
+                                "Purchase submitted successfully"
+                            )
+                                ? "success"
+                                : "error"
+                        }
+                        variant="filled"
+                        sx={{
+                            width: "100%"
+                        }}
+                    >
+                        {this.state.snackbarMessage}
+                    </Alert>
+
+                </Snackbar>
+
             </div>
         );
     }
 }
+
 
 export default PurchaseQueuePage;

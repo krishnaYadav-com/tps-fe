@@ -1,74 +1,138 @@
+
 import React from "react";
 
 import {
-    Stepper,
+    Box,
+    Card,
+    CardContent,
     Step,
-    StepLabel
+    StepLabel,
+    Stepper,
+    Typography
 } from "@mui/material";
-
 
 class SalesProgress extends React.Component {
 
     render() {
 
         const steps = [
-
-            "Transaction Details",
-
-            "Party Selection",
-
-            "Item Selection",
-
-            "Summary"
-
+            "Transaction",
+            "Party",
+            "Items",
+            "Summary",
+            "Invoice Preview"
         ];
 
+        const currentStep = Math.min(
+            Math.max(Number(this.props.step) || 1, 1),
+            5
+        );
+
+        const transactionId = this.props.transactionId;
 
         return (
 
-            <div
-                style={{
-                    backgroundColor: "#ffffff",
-                    padding: "20px",
-                    marginBottom: "20px",
+            <Card
+                elevation={0}
+                sx={{
+                    margin: "20px 0",
+                    border: "1px solid",
+                    borderColor: "divider",
                     borderRadius: "10px",
-                    border:
-                        "1px solid #e2e8f0"
+                    backgroundColor: "background.paper",
+                    color: "text.primary"
                 }}
             >
 
-                <Stepper
-                    activeStep={
-                        this.props.step - 1
-                    }
-                >
+                <CardContent>
 
-                    {
-                        steps.map(
-                            (label) => (
+                    {/* Heading and Transaction ID */}
+                    <Box
+                        sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            flexWrap: "wrap",
+                            gap: 1.5,
+                            mb: 3
+                        }}
+                    >
 
-                                <Step
-                                    key={label}
+                        <Typography
+                            variant="h6"
+                            fontWeight="bold"
+                            sx={{
+                                color: "text.primary"
+                            }}
+                        >
+                            Sales Data Input
+                        </Typography>
+
+                        {transactionId !== null &&
+                            transactionId !== undefined &&
+                            transactionId !== "" && (
+
+                                <Box
+                                    sx={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: 0.75
+                                    }}
                                 >
 
-                                    <StepLabel>
-                                        {label}
-                                    </StepLabel>
+                                    <Typography
+                                        variant="body2"
+                                        sx={{
+                                            color: "text.secondary",
+                                            fontWeight: 500
+                                        }}
+                                    >
+                                        Transaction ID:
+                                    </Typography>
 
-                                </Step>
+                                    <Typography
+                                        variant="body2"
+                                        fontWeight="bold"
+                                        sx={{
+                                            color: "primary.main",
+                                            letterSpacing: 0.3
+                                        }}
+                                    >
+                                        {transactionId}
+                                    </Typography>
 
-                            )
-                        )
-                    }
+                                </Box>
 
-                </Stepper>
+                            )}
 
-            </div>
+                    </Box>
+
+                    {/* Five-step Sales Progress */}
+                    <Stepper
+                        activeStep={currentStep - 1}
+                        alternativeLabel
+                    >
+
+                        {steps.map((label) => (
+
+                            <Step key={label}>
+
+                                <StepLabel>
+                                    {label}
+                                </StepLabel>
+
+                            </Step>
+
+                        ))}
+
+                    </Stepper>
+
+                </CardContent>
+
+            </Card>
 
         );
-
     }
-
 }
 
 export default SalesProgress;

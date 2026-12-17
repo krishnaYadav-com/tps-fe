@@ -1,197 +1,347 @@
+/* =========================================================
+   GLOBAL
+========================================================= */
+
 * {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+    box-sizing: border-box;
 }
+
+html,
+body,
+#root {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+}
+
+body {
+    background-color: #FAF8F2;
+    overflow-x: hidden;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+
+/* =========================================================
+   DASHBOARD WRAPPER
+========================================================= */
 
 .dashboard-wrapper {
-  min-height: 100vh;
-  background: #f4f6f9;
+    width: 100%;
+    max-width: 100%;
+    min-height: 100vh;
+
+    background-color: #FAF8F2;
+
+    overflow-x: hidden;
 }
 
-/* HEADER */
+
+/* =========================================================
+   PROFESSIONAL HEADER
+========================================================= */
 
 .dashboard-header {
-  height: 70px;
+    width: 100%;
+    max-width: 100%;
 
-  background: #172554;
+    min-height: 80px;
+    height: 80px;
 
-  display: flex;
-  align-items: center;
+    padding: 0 24px;
 
-  padding: 0 20px;
+    display: flex;
+    align-items: center;
 
-  color: white;
+    gap: 18px;
 
-  box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    background-color: #FFFDF8;
+
+    color: #382B16;
+
+    border-bottom: 3px solid #B8860B;
+
+    box-shadow: 0 2px 10px rgba(75, 54, 20, 0.08);
+
+    position: relative;
+
+    z-index: 10;
 }
 
-.dashboard-header h1 {
-  margin-left: 20px;
-  font-size: 28px;
-  font-weight: 600;
-}
+
+/* =========================================================
+   MENU BUTTON
+========================================================= */
 
 .menu-btn {
-  background: transparent;
-  border: none;
+    min-width: 42px;
+    width: 42px;
+    height: 42px;
 
-  color: white;
+    padding: 8px;
 
-  cursor: pointer;
+    background: transparent;
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
+    border: none;
+
+    color: #76520D;
+
+    cursor: pointer;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 8px;
+
+    flex-shrink: 0;
+
+    transition: background-color 0.2s ease;
 }
 
-/* DRAWER */
-
-.drawer-content {
-  width: 250px;
-  height: 100vh;
-
-  background: #172554;
-  color: white;
-
-  padding-top: 20px;
+.menu-btn:hover {
+    background-color: #F6EDD8;
 }
 
-.drawer-content h2 {
-  text-align: center;
-  margin-bottom: 40px;
+
+/* =========================================================
+   COMPANY BRAND
+========================================================= */
+
+.dashboard-brand {
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+    min-width: 0;
+
+    flex: 1;
 }
 
-.drawer-content ul {
-  list-style: none;
+
+.dashboard-logo {
+    width: 68px;
+    height: 64px;
+
+    object-fit: contain;
+
+    object-position: center;
+
+    display: block;
+
+    flex-shrink: 0;
+
+    background-color: #ffffff;
+
+    border-radius: 6px;
 }
 
-.drawer-content li {
-  padding: 15px 25px;
-  cursor: pointer;
 
-  transition: 0.3s;
+.dashboard-brand-text {
+    min-width: 0;
+
+    display: flex;
+
+    flex-direction: column;
+
+    justify-content: center;
 }
 
-.drawer-content li:hover {
-  background: #1e40af;
+
+.dashboard-company-name {
+    margin: 0;
+
+    font-size: 23px;
+
+    font-weight: 700;
+
+    line-height: 1.25;
+
+    color: #382B16;
+
+    letter-spacing: 0.15px;
+
+    white-space: nowrap;
+
+    overflow: hidden;
+
+    text-overflow: ellipsis;
 }
 
-/* CONTENT */
+
+.dashboard-company-subtitle {
+    margin: 3px 0 0;
+
+    font-size: 11px;
+
+    font-weight: 600;
+
+    letter-spacing: 1.1px;
+
+    text-transform: uppercase;
+
+    color: #A17A27;
+}
+
+
+/* =========================================================
+   USER SECTION
+========================================================= */
+
+.dashboard-user-section {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: flex-end;
+
+    gap: 10px;
+
+    flex-shrink: 0;
+}
+
+
+.dashboard-user-details {
+    display: flex;
+
+    flex-direction: column;
+
+    min-width: 0;
+}
+
+
+.dashboard-logout-button {
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   MAIN CONTENT
+========================================================= */
 
 .dashboard-content {
-  padding: 30px;
+    display: block;
 
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.drawer-content {
-  width: 250px;
-  height: 100vh;
-  background: #172554;
-  color: white;
-  padding-top: 20px;
-}
+    width: 100%;
+    max-width: 100%;
 
-.drawer-content h2 {
-  text-align: center;
-  margin-bottom: 30px;
-}
+    min-width: 0;
 
-.drawer-menu {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+    min-height: calc(100vh - 80px);
+
+    padding: 24px;
+
+    background-color: #FAF8F2;
+
+    overflow-x: hidden;
+
+    box-sizing: border-box;
 }
 
-.drawer-menu li {
-  margin: 0;
-  padding: 0;
+
+/* =========================================================
+   RESPONSIVE DESIGN
+========================================================= */
+
+@media screen and (max-width: 900px) {
+
+    .dashboard-header {
+        padding: 0 15px;
+
+        gap: 12px;
+    }
+
+    .dashboard-logo {
+        width: 58px;
+        height: 56px;
+    }
+
+    .dashboard-company-name {
+        font-size: 19px;
+    }
+
 }
 
-.drawer-link {
-  display: block;
-  width: 100%;
 
-  padding: 15px 25px;
+@media screen and (max-width: 650px) {
 
-  color: white;
-  text-decoration: none;
-  font-size: 16px;
+    .dashboard-header {
+        min-height: 70px;
+        height: 70px;
 
-  transition: background 0.3s;
+        padding: 0 9px;
+
+        gap: 5px;
+    }
+
+    .dashboard-brand {
+        gap: 6px;
+    }
+
+    .dashboard-logo {
+        width: 48px;
+        height: 48px;
+    }
+
+    .dashboard-company-name {
+        font-size: 15px;
+    }
+
+    .dashboard-company-subtitle {
+        font-size: 9px;
+
+        letter-spacing: 0.6px;
+    }
+
+    .dashboard-user-details {
+        display: none;
+    }
+
+    .dashboard-user-section {
+        gap: 5px;
+    }
+
+    .dashboard-logout-button {
+        min-width: 38px !important;
+
+        width: 38px;
+
+        padding: 5px !important;
+
+        font-size: 0 !important;
+    }
+
+    .dashboard-logout-button .MuiButton-startIcon {
+        margin: 0 !important;
+    }
+
+    .dashboard-content {
+        min-height: calc(100vh - 70px);
+
+        padding: 12px;
+    }
+
 }
 
-.drawer-link:hover {
-  background-color: #1e40af;
-  color: white;
-}
 
-.dashboard-wrapper {
-  min-height: 100vh;
-  background-color: #f5f5f5;
-}
+@media screen and (max-width: 380px) {
 
-.dashboard-header {
-  height: 64px;
-  background-color: #1976d2;
-  color: white;
+    .dashboard-header {
+        padding: 0 5px;
+    }
 
-  display: flex;
-  align-items: center;
+    .dashboard-logo {
+        width: 42px;
+        height: 42px;
+    }
 
-  padding: 0 20px;
-}
+    .dashboard-company-name {
+        font-size: 13px;
+    }
 
-.dashboard-header h1 {
-  font-size: 22px;
-  margin: 0 0 0 20px;
-}
+    .dashboard-company-subtitle {
+        font-size: 8px;
+    }
 
-.menu-btn {
-  background: transparent;
-  border: none;
-  color: white;
-  cursor: pointer;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.dashboard-content {
-  padding: 20px;
-}
-
-.drawer-content {
-  width: 250px;
-  padding: 20px;
-}
-
-.drawer-content h2 {
-  margin-top: 0;
-}
-
-.drawer-content ul {
-  list-style: none;
-  padding: 0;
-  margin: 20px 0 0;
-}
-
-.drawer-content li {
-  margin-bottom: 5px;
-  color:#1e40af;
-}
-
-.drawer-link {
-  display: block;
-  padding: 12px;
-  text-decoration: none;
-  color: white;
-  border-radius: 4px;
-}
-
-.drawer-link:hover {
-  background-color: #1e40af;
 }

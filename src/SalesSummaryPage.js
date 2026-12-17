@@ -1,870 +1,359 @@
-import React from "react";
-import axios from "axios";
+    import React from "react";
+    import api from "./services/api";
 
-import {
-    Button,
-    Card,
-    CardContent,
-    Typography,
-    Divider
-} from "@mui/material";
+    import {
+        Alert,
+        Button,
+        Card,
+        CardContent,
+        CircularProgress,
+        Divider,
+        Table,
+        TableBody,
+        TableCell,
+        TableContainer,
+        TableHead,
+        TableRow,
+        Typography
+    } from "@mui/material";
 
+    class SalesSummaryPage extends React.Component {
 
-class SalesSummaryPage extends React.Component {
+        constructor(props) {
+            super(props);
 
-    constructor(props) {
-        super(props);
-
-        this.state = {
-
-            summary: null,
-
-            loading: true,
-
-            error: ""
-
-        };
-    }
-
-
-    componentDidMount() {
-
-        this.loadSummary();
-
-    }
-
-
-    /*
-     * Fetch final summary from backend.
-     * Backend is responsible for all calculations.
-     */
-    loadSummary = () => {
-
-        const transactionId =
-            this.props.salesData.transactionId;
-
-
-        if (!transactionId) {
-
-            this.setState({
-
-                loading: false,
-
-                error:
-                    "Transaction ID is missing."
-
-            });
-
-            return;
-
+            this.state = {
+                summary: null,
+                loading: true,
+                error: ""
+            };
         }
 
+        componentDidMount() {
+            this.loadSummary();
+        }
 
-        axios.get(
-            `http://localhost:8080/sales/summary/${transactionId}`
-        )
+        getErrorMessage = (error, fallback) => {
 
-            .then((response) => {
+            if (error.response && error.response.data) {
 
-                console.log(
-                    "Sales Summary From Backend:",
-                    response.data
-                );
+                const data = error.response.data;
 
-
-                this.setState({
-
-                    summary:
-                        response.data,
-
-                    loading: false,
-
-                    error: ""
-
-                });
-
-            })
-
-            .catch((error) => {
-
-                console.log(
-                    "Error loading sales summary:",
-                    error
-                );
-
-
-                let message =
-                    "Unable to load sales summary.";
-
-
-                if (
-                    error.response &&
-                    error.response.data
-                ) {
-
-                    if (
-                        typeof error.response.data ===
-                        "string"
-                    ) {
-
-                        message =
-                            error.response.data;
-
-                    }
-
-                    else if (
-                        error.response.data.message
-                    ) {
-
-                        message =
-                            error.response.data.message;
-
-                    }
-
+                if (typeof data === "string") {
+                    return data;
                 }
 
+                if (data.message) {
+                    return data.message;
+                }
+            }
+
+            return error.message || fallback;
+        };
+
+        loadSummary = () => {
+
+            const transactionId =
+                this.props.transactionId ||
+                this.props.salesData?.transactionId;
+
+            if (!transactionId) {
 
                 this.setState({
-
                     loading: false,
-
-                    error: message
-
+                    error: "Transaction ID is missing."
                 });
 
+                return;
+            }
+
+            this.setState({
+                loading: true,
+                error: ""
             });
 
-    };
+            api.get(`/sales/summary/${transactionId}`)
+                .then((response) => {
 
-    submitTransaction = () => {
+                    this.setState({
+                        summary: response.data,
+                        loading: false,
+                        error: ""
+                    });
 
-        const transactionId =
-            this.props.transactionId;
+                })
+                .catch((error) => {
 
+                    this.setState({
 
-        axios.post(
-            `http://localhost:8080/sales/submit/${transactionId}`
-        )
-            .then((response) => {
+                        loading: false,
 
-                console.log(
-                    "Sales transaction submitted:",
-                    response.data
-                );
+                        error: this.getErrorMessage(
+                            error,
+                            "Unable to load Sales summary."
+                        )
 
+                    });
 
-                alert(
-                    "Sales transaction submitted successfully."
-                );
+                });
+        };
 
+        formatAmount = (amount) => {
 
-                window.location.href =
-                    "/sales";
-
-            })
-            .catch((error) => {
-
-                console.log(
-                    "Sales submission failed:",
-                    error
-                );
-
-
-                let message =
-                    "Unable to submit Sales transaction.";
-
-
-                if (
-                    error.response &&
-                    error.response.data
-                ) {
-
-                    message =
-                        error.response.data;
+            return `₹${Number(amount || 0).toLocaleString(
+                "en-IN",
+                {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
                 }
+            )}`;
 
+        };
 
-                alert(message);
+        renderInfo = (label, value) => (
 
-            });
-    };
-
-    /*
-     * Generate invoice.
-     *
-     * At this point the backend summary is already
-     * the authoritative transaction state.
-     */
-    generateInvoice = () => {
-
-        console.log(
-            "Generate Invoice For Transaction:",
-            this.props.salesData.transactionId
-        );
-
-
-        /*
-         * Your iText invoice API can be connected here.
-         *
-         * Example:
-         *
-         * axios.post(
-         *     `http://localhost:8080/sales/generate-invoice/${this.props.salesData.transactionId}`
-         * )
-         */
-
-
-        alert(
-            "Invoice generation API will be connected here."
-        );
-
-    };
-
-
-    renderInfo = (label, value) => {
-
-        return (
-
-            <div
-                style={{
-                    marginBottom: "14px"
-                }}
-            >
+            <div style={{ marginBottom: "15px" }}>
 
                 <Typography
                     variant="caption"
-                    style={{
-                        color: "#64748b",
-                        display: "block",
-                        marginBottom: "4px"
-                    }}
+                    color="text.secondary"
+                    display="block"
                 >
                     {label}
                 </Typography>
 
-
                 <Typography
                     variant="body1"
-                    style={{
-                        color: "#1e293b",
-                        fontWeight: 500
-                    }}
+                    fontWeight={500}
+                    color="#1e293b"
                 >
-
-                    {
-                        value !== null &&
-                            value !== undefined &&
-                            value !== ""
-                            ? value
-                            : "—"
-                    }
-
+                    {value !== null &&
+                    value !== undefined &&
+                    value !== ""
+                        ? value
+                        : "—"}
                 </Typography>
 
             </div>
 
         );
 
-    };
+        /*
+        * Step 4 -> Step 5.
+        *
+        * The parent SalesWizard saves Step 4 and opens
+        * SalesInvoicePreviewStep.
+        */
+        handleContinue = () => {
 
+            if (
+                this.props.saveStepAndNext &&
+                !this.props.saving &&
+                !this.state.loading
+            ) {
 
-    render() {
+                this.props.saveStepAndNext({}, {});
 
-        if (this.state.loading) {
+            }
 
-            return (
+        };
 
-                <div className="sales-card">
+        render() {
 
-                    <Typography
-                        variant="h6"
-                    >
-                        Loading Sales Summary...
-                    </Typography>
+            if (this.state.loading) {
 
-                </div>
+                return (
 
-            );
+                    <div className="sales-card">
 
-        }
+                        <CircularProgress />
 
+                        <Typography style={{ marginTop: "12px" }}>
+                            Loading Sales Summary...
+                        </Typography>
 
-        if (this.state.error) {
+                    </div>
 
-            return (
+                );
 
-                <div className="sales-card">
+            }
 
-                    <Typography
-                        variant="h6"
-                        style={{
-                            color: "#dc2626",
-                            marginBottom: "15px"
-                        }}
-                    >
-                        Unable to Load Summary
-                    </Typography>
+            if (this.state.error) {
 
+                return (
 
-                    <Typography
-                        variant="body2"
-                        style={{
-                            color: "#64748b"
-                        }}
-                    >
-                        {this.state.error}
-                    </Typography>
+                    <div className="sales-card">
 
+                        <Alert severity="error">
+                            {this.state.error}
+                        </Alert>
 
-                    <Button
-                        variant="contained"
-                        style={{
-                            marginTop: "20px"
-                        }}
-                        onClick={
-                            this.loadSummary
-                        }
-                    >
-                        Retry
-                    </Button>
+                        <Button
+                            variant="outlined"
+                            onClick={this.loadSummary}
+                            style={{ marginTop: "15px" }}
+                        >
+                            Retry
+                        </Button>
 
-                </div>
+                    </div>
 
-            );
+                );
 
-        }
+            }
 
+            if (!this.state.summary) {
 
-        const summary =
-            this.state.summary;
+                return (
 
-
-        if (!summary) {
-
-            return (
-
-                <div className="sales-card">
-
-                    <Typography>
+                    <Alert severity="warning">
                         No summary data available.
-                    </Typography>
+                    </Alert>
 
-                </div>
+                );
 
-            );
+            }
 
-        }
+            const summary = this.state.summary;
 
+            const transaction =
+                summary.transaction ||
+                summary.transactionHeader ||
+                summary;
 
-        const party =
-            summary.party;
+            const party =
+                summary.party || null;
 
+            const items =
+                summary.details ||
+                summary.transactionDetail ||
+                summary.items ||
+                [];
 
+            const safeItems = Array.isArray(items) ? items : [];
 
+            return (
 
-        const transaction = summary.transaction;
-        const transactionDetail = summary.transactionDetail;
-        const items = transactionDetail;
+                <div className="sales-card">
 
+                    {/* Page Heading */}
 
-        return (
+                    <div style={{ marginBottom: "22px" }}>
 
-            <div className="sales-card">
+                        <Typography
+                            variant="h5"
+                            fontWeight="bold"
+                            color="#1e293b"
+                        >
+                            Sales Summary
+                        </Typography>
 
-                {/* PAGE HEADER */}
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            style={{ marginTop: "5px" }}
+                        >
+                            Review all transaction details before
+                            proceeding to the invoice preview.
+                        </Typography>
 
-                <div
-                    style={{
-                        marginBottom: "25px"
-                    }}
-                >
+                    </div>
 
-                    <Typography
-                        variant="h5"
-                        style={{
-                            fontWeight: 600,
-                            color: "#1e293b"
-                        }}
+                    {/* Transaction Details */}
+
+                    <Card
+                        variant="outlined"
+                        style={{ borderRadius: "10px" }}
                     >
-                        Sales Summary
-                    </Typography>
 
+                        <CardContent>
 
-                    <Typography
-                        variant="body2"
-                        style={{
-                            color: "#64748b",
-                            marginTop: "5px"
-                        }}
-                    >
-                        Review the transaction details
-                        before generating the invoice.
-                    </Typography>
+                            <Typography
+                                variant="h6"
+                                fontWeight="bold"
+                            >
+                                Transaction Details
+                            </Typography>
 
-                </div>
+                            <Divider
+                                style={{ margin: "15px 0 20px" }}
+                            />
 
-
-                {/* TRANSACTION DETAILS */}
-
-                <Card
-                    elevation={0}
-                    style={{
-                        border:
-                            "1px solid #e2e8f0",
-                        borderRadius: "10px"
-                    }}
-                >
-
-                    <CardContent>
-
-                        <Typography
-                            variant="h6"
-                            style={{
-                                fontWeight: 600,
-                                color: "#1e293b"
-                            }}
-                        >
-                            Transaction Details
-                        </Typography>
-
-
-                        <Divider
-                            style={{
-                                marginTop: "15px",
-                                marginBottom: "20px"
-                            }}
-                        />
-
-
-                        <div
-                            style={{
-                                display: "grid",
-                                gridTemplateColumns:
-                                    "1fr 1fr",
-                                gap: "10px 40px"
-                            }}
-                        >
-
-                            {
-                                this.renderInfo(
-                                    "Transaction ID",
-                                    transaction.transactionNo
-                                )
-                            }
-
-
-                            {
-                                this.renderInfo(
-                                    "Invoice Date",
-                                    transaction.transactionDate
-                                )
-                            }
-
-
-                            {
-                                this.renderInfo(
-                                    "Payment Terms",
-                                    transaction.paymentTerms
-                                )
-                            }
-
-
-                            {
-                                this.renderInfo(
-                                    "Payment Due Date",
-                                    transaction.paymentDueDate
-                                )
-                            }
-
-
-                            {
-                                this.renderInfo(
-                                    "Delivery Mode",
-                                    transaction.deliveryMode
-                                )
-                            }
-
-
-                            {
-                                this.renderInfo(
-                                    "Delivery Payment",
-                                    transaction.deliveryPaymentTerms
-                                )
-                            }
-
-
-                            {
-                                this.renderInfo(
-                                    "PO Details",
-                                    transaction.poDetails
-                                )
-                            }
-
-
-                            {
-                                transaction.poDetails ===
-                                "PO Date" && (
-
-                                    <>
-
-                                        {
-                                            this.renderInfo(
-                                                "PO Number",
-                                                transaction.poNumber
-                                            )
-                                        }
-
-
-                                        {
-                                            this.renderInfo(
-                                                "PO Date",
-                                                transaction.poDate
-                                            )
-                                        }
-
-                                    </>
-
-                                )
-                            }
-
-                        </div>
-
-                    </CardContent>
-
-                </Card>
-
-
-                {/* PARTY DETAILS */}
-
-                <Card
-                    elevation={0}
-                    style={{
-                        marginTop: "20px",
-                        border:
-                            "1px solid #e2e8f0",
-                        borderRadius: "10px"
-                    }}
-                >
-
-                    <CardContent>
-
-                        <Typography
-                            variant="h6"
-                            style={{
-                                fontWeight: 600,
-                                color: "#1e293b"
-                            }}
-                        >
-                            Party Details
-                        </Typography>
-
-
-                        <Divider
-                            style={{
-                                marginTop: "15px",
-                                marginBottom: "20px"
-                            }}
-                        />
-
-
-                        {
-                            party ? (
-
-                                <div
-                                    style={{
-                                        display: "grid",
-                                        gridTemplateColumns:
-                                            "1fr 1fr",
-                                        gap: "10px 40px"
-                                    }}
-                                >
-
-                                    {
-                                        this.renderInfo(
-                                            "Party Code",
-                                            party.partyCode
-                                        )
-                                    }
-
-
-                                    {
-                                        this.renderInfo(
-                                            "Party Name",
-                                            party.partyName
-                                        )
-                                    }
-
-
-                                    {
-                                        this.renderInfo(
-                                            "Contact No",
-                                            party.contactNo
-                                        )
-                                    }
-
-
-                                    {
-                                        this.renderInfo(
-                                            "GST No",
-                                            party.gstNo
-                                        )
-                                    }
-
-
-                                    {
-                                        this.renderInfo(
-                                            "State",
-                                            party.partyState
-                                        )
-                                    }
-
-
-                                    {
-                                        this.renderInfo(
-                                            "Email",
-                                            party.emailId
-                                        )
-                                    }
-
-                                </div>
-
-                            ) : (
-
-                                <Typography
-                                    variant="body2"
-                                    style={{
-                                        color: "#64748b"
-                                    }}
-                                >
-                                    Party details are not available.
-                                </Typography>
-
-                            )
-                        }
-
-                    </CardContent>
-
-                </Card>
-
-
-                {/* ITEMS */}
-
-                <Card
-                    elevation={0}
-                    style={{
-                        marginTop: "20px",
-                        border:
-                            "1px solid #e2e8f0",
-                        borderRadius: "10px"
-                    }}
-                >
-
-                    <CardContent>
-
-                        <Typography
-                            variant="h6"
-                            style={{
-                                fontWeight: 600,
-                                color: "#1e293b"
-                            }}
-                        >
-                            Item Details
-                        </Typography>
-
-
-                        <Divider
-                            style={{
-                                marginTop: "15px",
-                                marginBottom: "20px"
-                            }}
-                        />
-
-
-                        <div
-                            style={{
-                                overflowX: "auto"
-                            }}
-                        >
-
-                            <table
+                            <div
                                 style={{
-                                    width: "100%",
-                                    minWidth: "1050px",
-                                    borderCollapse:
-                                        "collapse"
+                                    display: "grid",
+                                    gridTemplateColumns:
+                                        "repeat(auto-fit, minmax(220px, 1fr))",
+                                    gap: "10px 30px"
                                 }}
                             >
 
-                                <thead>
+                                {this.renderInfo(
+                                    "Transaction Number",
+                                    transaction.transactionNo ||
+                                    this.props.salesData?.transactionNo
+                                )}
 
-                                    <tr>
+                                {this.renderInfo(
+                                    "Transaction Date",
+                                    transaction.transactionDate
+                                )}
 
-                                        <th style={this.headerStyle}>
-                                            Item Code
-                                        </th>
+                                {this.renderInfo(
+                                    "Payment Terms",
+                                    transaction.paymentTerms
+                                )}
 
-                                        <th style={this.headerStyle}>
-                                            Item Name
-                                        </th>
+                                {this.renderInfo(
+                                    "Payment Due Date",
+                                    transaction.paymentDueDate
+                                )}
 
-                                        <th style={this.headerStyle}>
-                                            UOM
-                                        </th>
+                                {this.renderInfo(
+                                    "Delivery Mode",
+                                    transaction.deliveryMode
+                                )}
 
-                                        <th style={this.headerStyle}>
-                                            Qty
-                                        </th>
+                                {this.renderInfo(
+                                    "Delivery Payment Terms",
+                                    transaction.deliveryPaymentTerms
+                                )}
 
-                                        <th style={this.headerStyle}>
-                                            Rate
-                                        </th>
+                                {this.renderInfo(
+                                    "PO Details",
+                                    transaction.poDetails
+                                )}
 
-                                        <th style={this.headerStyle}>
-                                            GST %
-                                        </th>
+                                {transaction.poDetails === "PO Date" && (
 
-                                        <th style={this.headerStyle}>
-                                            Sub Amount
-                                        </th>
+                                    <>
 
-                                        <th style={this.headerStyle}>
-                                            Tax Amount
-                                        </th>
+                                        {this.renderInfo(
+                                            "PO Number",
+                                            transaction.poNumber
+                                        )}
 
-                                        <th style={this.headerStyle}>
-                                            Inclusive Amount
-                                        </th>
+                                        {this.renderInfo(
+                                            "PO Date",
+                                            transaction.poDate
+                                        )}
 
-                                    </tr>
+                                    </>
 
-                                </thead>
+                                )}
 
+                            </div>
 
-                                <tbody>
+                        </CardContent>
 
-                                    {
-                                        items.map(
-                                            (item) => (
+                    </Card>
 
-                                                <tr
-                                                    key={
-                                                        item.transactionDetailId ||
-                                                        item.itemCode
-                                                    }
-                                                >
-
-                                                    <td style={this.cellStyle}>
-                                                        {
-                                                            item.itemCode
-                                                        }
-                                                    </td>
-
-
-                                                    <td style={this.cellStyle}>
-                                                        {
-                                                            item.itemName
-                                                        }
-                                                    </td>
-
-
-                                                    <td style={this.cellStyle}>
-                                                        {
-                                                            item.unitOfMeasure
-                                                        }
-                                                    </td>
-
-
-                                                    <td style={this.cellStyle}>
-                                                        {
-                                                            item.quantity
-                                                        }
-                                                    </td>
-
-
-                                                    <td style={this.cellStyle}>
-                                                        ₹{" "}
-                                                        {
-                                                            Number(
-                                                                item.rate
-                                                            ).toFixed(2)
-                                                        }
-                                                    </td>
-
-
-                                                    <td style={this.cellStyle}>
-                                                        {
-                                                            item.gstPer
-                                                        }%
-                                                    </td>
-
-
-                                                    <td style={this.cellStyle}>
-                                                        ₹{" "}
-                                                        {
-                                                            Number(
-                                                                item.subAmount
-                                                            ).toFixed(2)
-                                                        }
-                                                    </td>
-
-
-                                                    <td style={this.cellStyle}>
-                                                        ₹{" "}
-                                                        {
-                                                            Number(
-                                                                item.taxAmount
-                                                            ).toFixed(2)
-                                                        }
-                                                    </td>
-
-
-                                                    <td
-                                                        style={{
-                                                            ...this.cellStyle,
-                                                            fontWeight: 600
-                                                        }}
-                                                    >
-                                                        ₹{" "}
-                                                        {
-                                                            Number(
-                                                                item.inclusiveAmount
-                                                            ).toFixed(2)
-                                                        }
-                                                    </td>
-
-                                                </tr>
-
-                                            )
-                                        )
-                                    }
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    </CardContent>
-
-                </Card>
-
-
-                {/* TOTAL CARD */}
-
-                <div
-                    style={{
-                        display: "flex",
-                        justifyContent: "flex-end",
-                        marginTop: "20px"
-                    }}
-                >
+                    {/* Party Details */}
 
                     <Card
-                        elevation={0}
+                        variant="outlined"
                         style={{
-                            width: "380px",
-                            border:
-                                "1px solid #e2e8f0",
+                            marginTop: "18px",
                             borderRadius: "10px"
                         }}
                     >
@@ -873,213 +362,379 @@ class SalesSummaryPage extends React.Component {
 
                             <Typography
                                 variant="h6"
-                                style={{
-                                    fontWeight: 600,
-                                    color: "#1e293b",
-                                    marginBottom: "15px"
-                                }}
+                                fontWeight="bold"
                             >
-                                Invoice Summary
+                                Party Details
                             </Typography>
 
-
                             <Divider
-                                style={{
-                                    marginBottom: "18px"
-                                }}
+                                style={{ margin: "15px 0 20px" }}
                             />
 
+                            {party ? (
 
-                            <div
-                                style={{
-                                    display: "flex",
-                                    justifyContent:
-                                        "space-between",
-                                    marginBottom: "12px"
-                                }}
-                            >
-
-                                <Typography>
-                                    Sub Amount
-                                </Typography>
-
-
-                                <Typography
+                                <div
                                     style={{
-                                        fontWeight: 500
+                                        display: "grid",
+                                        gridTemplateColumns:
+                                            "repeat(auto-fit, minmax(220px, 1fr))",
+                                        gap: "10px 30px"
                                     }}
                                 >
-                                    ₹{" "}
-                                    {
-                                        Number(
-                                            transaction.subtotal
-                                        ).toFixed(2)
-                                    }
-                                </Typography>
 
-                            </div>
+                                    {this.renderInfo(
+                                        "Party Code",
+                                        party.partyCode
+                                    )}
 
+                                    {this.renderInfo(
+                                        "Party Name",
+                                        party.partyName
+                                    )}
 
-                            <div
-                                style={{
-                                    display: "flex",
-                                    justifyContent:
-                                        "space-between",
-                                    marginBottom: "15px"
-                                }}
-                            >
+                                    {this.renderInfo(
+                                        "Contact No",
+                                        party.contactNo
+                                    )}
 
-                                <Typography>
-                                    Total Tax
-                                </Typography>
+                                    {this.renderInfo(
+                                        "GST No",
+                                        party.gstNo
+                                    )}
 
+                                    {this.renderInfo(
+                                        "State",
+                                        party.partyState
+                                    )}
 
-                                <Typography
-                                    style={{
-                                        fontWeight: 500
-                                    }}
-                                >
-                                    ₹{" "}
-                                    {
-                                        Number(
-                                            transaction.gstAmount
-                                        ).toFixed(2)
-                                    }
-                                </Typography>
+                                    {this.renderInfo(
+                                        "Email",
+                                        party.emailId
+                                    )}
 
-                            </div>
+                                </div>
 
+                            ) : (
 
-                            <Divider
-                                style={{
-                                    marginBottom: "15px"
-                                }}
-                            />
+                                <Alert severity="warning">
+                                    Party details are not available.
+                                </Alert>
 
-
-                            <div
-                                style={{
-                                    display: "flex",
-                                    justifyContent:
-                                        "space-between"
-                                }}
-                            >
-
-                                <Typography
-                                    variant="h6"
-                                    style={{
-                                        fontWeight: 700,
-                                        color: "#1e293b"
-                                    }}
-                                >
-                                    Final Amount
-                                </Typography>
-
-
-                                <Typography
-                                    variant="h6"
-                                    style={{
-                                        fontWeight: 700,
-                                        color: "#1e293b"
-                                    }}
-                                >
-                                    ₹{" "}
-                                    {
-                                        Number(
-                                            transaction.totalAmount
-                                        ).toFixed(2)
-                                    }
-                                </Typography>
-
-                            </div>
+                            )}
 
                         </CardContent>
 
                     </Card>
 
-                </div>
+                    {/* Item Details */}
 
-
-                {/* NAVIGATION */}
-
-                <div
-                    style={{
-                        marginTop: "30px",
-                        paddingTop: "20px",
-                        borderTop:
-                            "1px solid #e2e8f0",
-                        display: "flex",
-                        justifyContent:
-                            "space-between"
-                    }}
-                >
-
-                    <Button
+                    <Card
                         variant="outlined"
-                        onClick={
-                            this.props.previousStep
-                        }
+                        style={{
+                            marginTop: "18px",
+                            borderRadius: "10px"
+                        }}
                     >
-                        Back
-                    </Button>
 
+                        <CardContent>
 
-                    <Button
-                        variant="contained"
-                        onClick={this.submitTransaction}
+                            <Typography
+                                variant="h6"
+                                fontWeight="bold"
+                            >
+                                Item Details
+                            </Typography>
+
+                            <Divider
+                                style={{ margin: "15px 0 20px" }}
+                            />
+
+                            <TableContainer>
+
+                                <Table size="small">
+
+                                    <TableHead>
+
+                                        <TableRow>
+
+                                            <TableCell>
+                                                Item Code
+                                            </TableCell>
+
+                                            <TableCell>
+                                                Item Name
+                                            </TableCell>
+
+                                            <TableCell>
+                                                UOM
+                                            </TableCell>
+
+                                            <TableCell align="right">
+                                                Qty
+                                            </TableCell>
+
+                                            <TableCell align="right">
+                                                Rate
+                                            </TableCell>
+
+                                            <TableCell align="right">
+                                                GST %
+                                            </TableCell>
+
+                                            <TableCell align="right">
+                                                Sub Amount
+                                            </TableCell>
+
+                                            <TableCell align="right">
+                                                Tax Amount
+                                            </TableCell>
+
+                                            <TableCell align="right">
+                                                Total
+                                            </TableCell>
+
+                                        </TableRow>
+
+                                    </TableHead>
+
+                                    <TableBody>
+
+                                        {safeItems.length === 0 ? (
+
+                                            <TableRow>
+
+                                                <TableCell
+                                                    colSpan={9}
+                                                    align="center"
+                                                >
+                                                    No items found.
+                                                </TableCell>
+
+                                            </TableRow>
+
+                                        ) : (
+
+                                            safeItems.map((item, index) => (
+
+                                                <TableRow
+                                                    key={
+                                                        item.transactionDetailId ||
+                                                        `${item.itemCode}-${index}`
+                                                    }
+                                                >
+
+                                                    <TableCell>
+                                                        {item.itemCode}
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        {item.itemName}
+                                                    </TableCell>
+
+                                                    <TableCell>
+                                                        {item.unitOfMeasure}
+                                                    </TableCell>
+
+                                                    <TableCell align="right">
+                                                        {item.quantity}
+                                                    </TableCell>
+
+                                                    <TableCell align="right">
+                                                        {this.formatAmount(item.rate)}
+                                                    </TableCell>
+
+                                                    <TableCell align="right">
+                                                        {Number(
+                                                            item.gstPer || 0
+                                                        ).toFixed(2)}%
+                                                    </TableCell>
+
+                                                    <TableCell align="right">
+                                                        {this.formatAmount(
+                                                            item.subAmount
+                                                        )}
+                                                    </TableCell>
+
+                                                    <TableCell align="right">
+                                                        {this.formatAmount(
+                                                            item.taxAmount
+                                                        )}
+                                                    </TableCell>
+
+                                                    <TableCell align="right">
+                                                        {this.formatAmount(
+                                                            item.inclusiveAmount
+                                                        )}
+                                                    </TableCell>
+
+                                                </TableRow>
+
+                                            ))
+
+                                        )}
+
+                                    </TableBody>
+
+                                </Table>
+
+                            </TableContainer>
+
+                        </CardContent>
+
+                    </Card>
+
+                    {/* Invoice Totals */}
+
+                    <div
+                        style={{
+                            display: "flex",
+                            justifyContent: "flex-end",
+                            marginTop: "18px"
+                        }}
                     >
-                        Submit Transaction
-                    </Button>
+
+                        <Card
+                            variant="outlined"
+                            style={{
+                                width: "360px",
+                                maxWidth: "100%",
+                                borderRadius: "10px"
+                            }}
+                        >
+
+                            <CardContent>
+
+                                <Typography
+                                    variant="h6"
+                                    fontWeight="bold"
+                                >
+                                    Invoice Summary
+                                </Typography>
+
+                                <Divider
+                                    style={{ margin: "14px 0" }}
+                                />
+
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        justifyContent: "space-between",
+                                        marginBottom: "12px"
+                                    }}
+                                >
+
+                                    <Typography>
+                                        Subtotal
+                                    </Typography>
+
+                                    <Typography fontWeight={500}>
+                                        {this.formatAmount(
+                                            transaction.subtotal
+                                        )}
+                                    </Typography>
+
+                                </div>
+
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        justifyContent: "space-between",
+                                        marginBottom: "12px"
+                                    }}
+                                >
+
+                                    <Typography>
+                                        Total Tax
+                                    </Typography>
+
+                                    <Typography fontWeight={500}>
+                                        {this.formatAmount(
+                                            transaction.gstAmount
+                                        )}
+                                    </Typography>
+
+                                </div>
+
+                                <Divider
+                                    style={{ margin: "14px 0" }}
+                                />
+
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        justifyContent: "space-between"
+                                    }}
+                                >
+
+                                    <Typography
+                                        variant="h6"
+                                        fontWeight="bold"
+                                    >
+                                        Final Amount
+                                    </Typography>
+
+                                    <Typography
+                                        variant="h6"
+                                        fontWeight="bold"
+                                    >
+                                        {this.formatAmount(
+                                            transaction.totalAmount
+                                        )}
+                                    </Typography>
+
+                                </div>
+
+                            </CardContent>
+
+                        </Card>
+
+                    </div>
+
+                    {/* Navigation */}
+
+                    <div
+                        style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: "12px",
+                            marginTop: "25px"
+                        }}
+                    >
+
+                        <Button
+                            variant="outlined"
+                            onClick={this.props.previousStep}
+                            disabled={this.props.saving}
+                        >
+                            Back
+                        </Button>
+
+                        <Button
+                            variant="contained"
+                            onClick={this.handleContinue}
+                            disabled={this.props.saving}
+                        >
+                            {this.props.saving
+                                ? "Saving..."
+                                : "Next: Invoice Preview"}
+                        </Button>
+
+                    </div>
+
+                    <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        display="block"
+                        style={{ marginTop: "12px" }}
+                    >
+                        You can return to previous steps to correct
+                        transaction details before submitting the final invoice.
+                    </Typography>
 
                 </div>
 
-            </div>
-
-        );
+            );
+        }
     }
 
-
-    headerStyle = {
-
-        textAlign: "left",
-
-        padding:
-            "12px 10px",
-
-        backgroundColor:
-            "#f8fafc",
-
-        color:
-            "#475569",
-
-        fontSize:
-            "13px",
-
-        fontWeight:
-            600,
-
-        borderBottom:
-            "1px solid #e2e8f0"
-
-    };
-
-
-    cellStyle = {
-
-        padding:
-            "12px 10px",
-
-        color:
-            "#334155",
-
-        fontSize:
-            "14px",
-
-        borderBottom:
-            "1px solid #f1f5f9"
-
-    };
-
-}
-
-export default SalesSummaryPage;
+    export default SalesSummaryPage;

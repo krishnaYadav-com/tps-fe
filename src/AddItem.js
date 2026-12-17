@@ -2,7 +2,8 @@ import React from "react";
 import Sidebar from "./Sidebar";
 import "./AddItem.css";
 import { Link } from "react-router-dom";
-import axios from "axios";
+
+import api from "./services/api";
 class AddItem extends React.Component {
     constructor(props) {
         super(props);
@@ -91,7 +92,7 @@ class AddItem extends React.Component {
             'Content-Type': 'application/json',
             'Access-Control-Allow-Origin': '*'
         }
-        axios.post('http://localhost:8080/item/addItem',item).then((response)=>
+        api.post('/item/addItem',item).then((response)=>
             {
                 alert("Submitted successfully!!!")
             }).catch((error)=>{

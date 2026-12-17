@@ -1,0 +1,133 @@
+.receivable-inquiry-page {
+    width: 100%;
+    max-width: 1750px;
+    margin: 0 auto;
+    padding: 24px;
+    box-sizing: border-box;
+    color: #1e293b;
+}
+
+.receivable-loading {
+    min-height: 400px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+}
+
+.receivable-page-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.receivable-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.receivable-metric-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px !important;
+    background: #ffffff;
+    min-height: 135px;
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.receivable-metric-card:hover {
+    box-shadow: 0 5px 18px rgba(15, 23, 42, 0.07);
+    transform: translateY(-2px);
+}
+
+.receivable-metric-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.receivable-metric-icon {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.receivable-filter-card,
+.receivable-grid-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px !important;
+    background: #ffffff;
+    margin-bottom: 20px;
+}
+
+.receivable-filter-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.receivable-filters-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1.2fr 1fr 1fr auto;
+    gap: 14px;
+    align-items: center;
+}
+
+.receivable-grid-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 16px;
+}
+
+.receivable-row-overdue {
+    background-color: #fff7f7;
+}
+
+.receivable-row-due-today {
+    background-color: #fffbeb;
+}
+
+@media (max-width: 1200px) {
+
+    .receivable-metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .receivable-filters-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+
+    .receivable-inquiry-page {
+        padding: 14px;
+    }
+
+    .receivable-metrics-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .receivable-filters-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .receivable-page-heading {
+        align-items: flex-start;
+    }
+}

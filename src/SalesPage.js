@@ -1,5 +1,4 @@
 import React from "react";
-import axios from "axios";
 
 import {
     Typography,
@@ -120,9 +119,7 @@ class SalesPage extends React.Component {
             error: ""
         });
 
-        axios.get(
-            `http://localhost:8080/sales/claim/${transactionId}`
-        )
+        api.get(`/sales/claim/${transactionId}`)
             .then((response) => {
 
                 console.log(
@@ -350,9 +347,9 @@ class SalesPage extends React.Component {
         };
 
 
-        axios.post(
+        api.post(
 
-            "http://localhost:8080/sales/next",
+            "/sales/next",
 
             request
 

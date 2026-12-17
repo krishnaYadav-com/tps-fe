@@ -1,20 +1,25 @@
-import React from "react";
-import axios from "axios";
 
-import {
-    Button,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    Typography,
-    TextField
-} from "@mui/material";
+import React from "react";
+import api from "./services/api";
 
 import { DataGrid } from "@mui/x-data-grid";
 
-import SearchParty from "./SearchParty";
+import {
+    Alert,
+    Button,
+    Card,
+    CardContent,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    Divider,
+    Snackbar,
+    TextField,
+    Typography
+} from "@mui/material";
 
-import "./Purchase.css";
+import SearchParty from "./SearchParty";
 
 
 class PurchaseSupplierPage extends React.Component {
@@ -22,148 +27,268 @@ class PurchaseSupplierPage extends React.Component {
     constructor(props) {
         super(props);
 
-        const supplier =
-            props.purchaseData &&
-            props.purchaseData.supplier
-                ? props.purchaseData.supplier
-                : null;
+        const purchaseData = props.purchaseData || {};
+        const supplier = purchaseData.supplier || null;
 
         this.state = {
+            supplierCode: supplier ? supplier.partyCode : "",
+            selectedSupplier: supplier,
 
-            supplierCode:
-                supplier
-                    ? supplier.partyCode
-                    : "",
-
-            supplier:
-                supplier,
-
+            allSuppliers: [],
             searchResults: [],
 
-            openSearchDialog:
-                false,
+            openSearchDialog: false,
+            loading: false,
 
-            error: ""
+            snackbarOpen: false,
+            snackbarMessage: "",
+            snackbarSeverity: "error"
         };
     }
 
 
-    handleSupplierCodeChange = (
-        event
-    ) => {
+    componentDidMount() {
+        this.loadAllSuppliers();
+    }
+
+
+    // ============================================================
+    // SNACKBAR
+    // ============================================================
+
+    showSnackbar = (message, severity = "error") => {
+        this.setState({
+            snackbarOpen: true,
+            snackbarMessage: message,
+            snackbarSeverity: severity
+        });
+    };
+
+
+    closeSnackbar = (event, reason) => {
+        if (reason === "clickaway") {
+            return;
+        }
 
         this.setState({
-            supplierCode:
-                event.target.value
+            snackbarOpen: false
+        });
+    };
+
+
+    getErrorMessage = (error, defaultMessage) => {
+
+        if (error.response?.status === 401) {
+            return "Your session has expired. Please log in again.";
+        }
+
+        if (error.response?.status === 403) {
+            return "You do not have permission to view suppliers.";
+        }
+
+        if (typeof error.response?.data === "string") {
+            return error.response.data;
+        }
+
+        return error.response?.data?.message || defaultMessage;
+    };
+
+
+    // ============================================================
+    // LOAD ALL SUPPLIERS
+    // ============================================================
+
+    loadAllSuppliers = () => {
+
+        this.setState({
+            loading: true
+        });
+
+        api.get("/party/getAllParty")
+
+            .then((response) => {
+
+                const suppliers = Array.isArray(response.data)
+                    ? response.data
+                    : [];
+
+                this.setState({
+                    allSuppliers: suppliers,
+                    searchResults: suppliers,
+                    loading: false
+                });
+
+            })
+
+            .catch((error) => {
+
+                console.error(
+                    "Unable to load suppliers:",
+                    error
+                );
+
+                this.setState({
+                    loading: false
+                });
+
+                this.showSnackbar(
+                    this.getErrorMessage(
+                        error,
+                        "Unable to load suppliers. Please try again."
+                    )
+                );
+
+            });
+    };
+
+
+    // ============================================================
+    // SUPPLIER CODE
+    // ============================================================
+
+    handleSupplierCodeChange = (event) => {
+        this.setState({
+            supplierCode: event.target.value
         });
     };
 
 
     handleSupplierCodeBlur = () => {
 
-        const code =
-            this.state.supplierCode;
-
+        const code = String(
+            this.state.supplierCode
+        ).trim();
 
         if (!code) {
             return;
         }
 
+        const supplier = this.state.allSuppliers.find(
+            (party) =>
+                String(party.partyCode) === code
+        );
 
-        axios.get(
-            `http://localhost:8080/party/getPartyById?id=${code}`
-        )
-            .then((response) => {
+        if (!supplier) {
 
-                this.setState({
-                    supplier:
-                        response.data,
-                    error: ""
-                });
-
-            })
-            .catch(() => {
-
-                this.setState({
-
-                    supplier:
-                        null,
-
-                    error:
-                        "Supplier not found."
-
-                });
-
+            this.setState({
+                selectedSupplier: null
             });
-    };
 
-
-    handleSearchResults = (
-        results
-    ) => {
-
-        this.setState({
-            searchResults:
-                results || []
-        });
-    };
-
-
-    selectSupplier = (
-        supplier
-    ) => {
-
-        this.setState({
-
-            supplier:
-                supplier,
-
-            supplierCode:
-                supplier.partyCode,
-
-            openSearchDialog:
-                false,
-
-            error:
-                ""
-
-        });
-    };
-
-
-    handleNext = () => {
-
-        if (
-            !this.state.supplier
-        ) {
-
-            alert(
-                "Please select a Supplier."
+            this.showSnackbar(
+                "Supplier not found. Please check the Supplier Code."
             );
 
             return;
         }
 
-
-        this.props.saveStepAndNext(
-
-            {
-                partyCode:
-                    this.state
-                        .supplier
-                        .partyCode
-            },
-
-            {
-                supplier:
-                    this.state.supplier
-            }
-
-        );
+        this.selectSupplier(supplier);
     };
 
 
+    // ============================================================
+    // SEARCH DIALOG
+    // ============================================================
+
+    openSupplierSearch = () => {
+
+        this.setState({
+            openSearchDialog: true
+        });
+
+        this.loadAllSuppliers();
+    };
+
+
+    closeSupplierSearch = () => {
+        this.setState({
+            openSearchDialog: false
+        });
+    };
+
+
+    handleSearchResults = (results) => {
+
+        this.setState({
+            searchResults: Array.isArray(results)
+                ? results
+                : []
+        });
+
+    };
+
+
+    // ============================================================
+    // SELECT SUPPLIER
+    // ============================================================
+
+    selectSupplier = (supplier) => {
+
+        if (!supplier || supplier.partyCode == null) {
+
+            this.showSnackbar(
+                "Invalid supplier record. Please select another supplier."
+            );
+
+            return;
+        }
+
+        this.setState({
+            selectedSupplier: supplier,
+            supplierCode: supplier.partyCode,
+            openSearchDialog: false,
+            snackbarOpen: false
+        });
+
+    };
+
+
+    // ============================================================
+    // NEXT
+    // ============================================================
+
+    handleNext = () => {
+
+        const supplier = this.state.selectedSupplier;
+
+        if (!supplier) {
+            this.showSnackbar(
+                "Please select a supplier before continuing."
+            );
+            return;
+        }
+
+        const apiData = {
+            partyCode: supplier.partyCode
+        };
+
+        const localData = {
+            supplier: supplier
+        };
+
+        if (typeof this.props.saveStepAndNext !== "function") {
+
+            this.showSnackbar(
+                "Unable to continue. The Purchase navigation handler is missing."
+            );
+
+            return;
+        }
+
+        this.props.saveStepAndNext(
+            apiData,
+            localData
+        );
+
+    };
+
+
+    // ============================================================
+    // RENDER
+    // ============================================================
+
     render() {
+
+        const supplier = this.state.selectedSupplier;
 
         const columns = [
 
@@ -182,186 +307,226 @@ class PurchaseSupplierPage extends React.Component {
             {
                 field: "partyState",
                 headerName: "State",
-                width: 160
+                width: 150
             },
 
             {
                 field: "gstNo",
                 headerName: "GST No",
-                width: 190
+                width: 180
+            },
+
+            {
+                field: "contactNo",
+                headerName: "Contact No",
+                width: 150
             },
 
             {
                 field: "select",
                 headerName: "Action",
-                width: 100,
+                width: 120,
                 sortable: false,
                 filterable: false,
 
                 renderCell: (params) => (
 
                     <Button
-                        size="small"
                         variant="contained"
-                        onClick={() =>
-                            this.selectSupplier(
-                                params.row
-                            )
-                        }
+                        size="small"
+                        onClick={() => this.selectSupplier(params.row)}
                     >
                         Select
                     </Button>
 
                 )
             }
+
         ];
 
 
         return (
 
-            <div className="purchase-card">
+            <div className="sales-card">
 
-                <h2>
+                {/* PAGE TITLE */}
+
+                <Typography
+                    variant="h5"
+                    style={{
+                        fontWeight: 600,
+                        color: "#1e293b"
+                    }}
+                >
                     Supplier Selection
-                </h2>
+                </Typography>
 
 
-                <div className="purchase-search-row">
-
-                    <TextField
-                        label="Supplier Code"
-                        value={
-                            this.state.supplierCode
-                        }
-                        onChange={
-                            this.handleSupplierCodeChange
-                        }
-                        onBlur={
-                            this.handleSupplierCodeBlur
-                        }
-                    />
+                <Typography
+                    variant="body2"
+                    style={{
+                        color: "#64748b",
+                        marginTop: "5px",
+                        marginBottom: "25px"
+                    }}
+                >
+                    Select the supplier associated with this purchase transaction.
+                </Typography>
 
 
-                    <Button
-                        variant="outlined"
-                        onClick={() =>
-                            this.setState({
-                                openSearchDialog:
-                                    true
-                            })
-                        }
+                {this.state.loading && (
+
+                    <Alert
+                        severity="info"
+                        sx={{ marginBottom: "15px" }}
                     >
-                        Search Supplier
-                    </Button>
-
-                </div>
-
-
-                {this.state.error && (
-
-                    <Typography
-                        color="error"
-                        style={{
-                            marginTop: "15px"
-                        }}
-                    >
-                        {this.state.error}
-                    </Typography>
+                        Loading suppliers...
+                    </Alert>
 
                 )}
 
 
-                {this.state.supplier && (
+                {/* SUPPLIER CARD */}
 
-                    <div className="purchase-inner-card">
+                <Card
+                    elevation={0}
+                    style={{
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "10px"
+                    }}
+                >
+
+                    <CardContent>
 
                         <Typography
                             variant="h6"
-                            gutterBottom
+                            style={{
+                                fontWeight: 600,
+                                color: "#1e293b"
+                            }}
                         >
-                            Supplier Details
+                            Supplier Selection
                         </Typography>
 
 
-                        <div className="purchase-info-grid">
-
-                            <div>
-                                <strong>
-                                    Supplier Name
-                                </strong>
-
-                                <span>
-                                    {
-                                        this.state
-                                            .supplier
-                                            .partyName
-                                    }
-                                </span>
-                            </div>
+                        <Divider
+                            style={{
+                                marginTop: "15px",
+                                marginBottom: "20px"
+                            }}
+                        />
 
 
-                            <div>
-                                <strong>
-                                    Contact
-                                </strong>
+                        <div
+                            style={{
+                                display: "flex",
+                                gap: "15px",
+                                alignItems: "center",
+                                flexWrap: "wrap"
+                            }}
+                        >
 
-                                <span>
-                                    {
-                                        this.state
-                                            .supplier
-                                            .contactNo
-                                    }
-                                </span>
-                            </div>
-
-
-                            <div>
-                                <strong>
-                                    GST No
-                                </strong>
-
-                                <span>
-                                    {
-                                        this.state
-                                            .supplier
-                                            .gstNo
-                                    }
-                                </span>
-                            </div>
+                            <TextField
+                                label="Supplier Code"
+                                type="number"
+                                size="small"
+                                value={this.state.supplierCode}
+                                onChange={this.handleSupplierCodeChange}
+                                onBlur={this.handleSupplierCodeBlur}
+                                style={{
+                                    width: "200px"
+                                }}
+                            />
 
 
-                            <div>
-                                <strong>
-                                    State
-                                </strong>
-
-                                <span>
-                                    {
-                                        this.state
-                                            .supplier
-                                            .partyState
-                                    }
-                                </span>
-                            </div>
+                            <Button
+                                variant="contained"
+                                onClick={this.openSupplierSearch}
+                            >
+                                Search Supplier
+                            </Button>
 
                         </div>
 
-                    </div>
 
-                )}
+                        {/* SELECTED SUPPLIER */}
 
+                        {supplier && (
+
+                            <div
+                                style={{
+                                    marginTop: "25px",
+                                    padding: "20px",
+                                    backgroundColor: "#f8fafc",
+                                    borderRadius: "8px"
+                                }}
+                            >
+
+                                <Typography
+                                    variant="subtitle1"
+                                    style={{
+                                        fontWeight: 600,
+                                        marginBottom: "15px"
+                                    }}
+                                >
+                                    Selected Supplier
+                                </Typography>
+
+
+                                <div
+                                    style={{
+                                        display: "grid",
+                                        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                                        gap: "12px 30px"
+                                    }}
+                                >
+
+                                    <Typography>
+                                        <b>Supplier Code:</b>{" "}
+                                        {supplier.partyCode}
+                                    </Typography>
+
+                                    <Typography>
+                                        <b>Supplier Name:</b>{" "}
+                                        {supplier.partyName || "—"}
+                                    </Typography>
+
+                                    <Typography>
+                                        <b>Contact:</b>{" "}
+                                        {supplier.contactNo || "—"}
+                                    </Typography>
+
+                                    <Typography>
+                                        <b>GST No:</b>{" "}
+                                        {supplier.gstNo || "—"}
+                                    </Typography>
+
+                                    <Typography>
+                                        <b>State:</b>{" "}
+                                        {supplier.partyState || "—"}
+                                    </Typography>
+
+                                    <Typography>
+                                        <b>Payment Terms:</b>{" "}
+                                        {supplier.paymentTerms || "—"}
+                                    </Typography>
+
+                                </div>
+
+                            </div>
+
+                        )}
+
+                    </CardContent>
+
+                </Card>
+
+
+                {/* SEARCH SUPPLIER DIALOG */}
 
                 <Dialog
-                    open={
-                        this.state
-                            .openSearchDialog
-                    }
-                    onClose={() =>
-                        this.setState({
-                            openSearchDialog:
-                                false
-                        })
-                    }
+                    open={this.state.openSearchDialog}
+                    onClose={this.closeSupplierSearch}
                     fullWidth
                     maxWidth="lg"
                 >
@@ -370,59 +535,78 @@ class PurchaseSupplierPage extends React.Component {
                         Search Supplier
                     </DialogTitle>
 
+
                     <DialogContent>
 
                         <SearchParty
-                            onSearchResults={
-                                this.handleSearchResults
-                            }
+                            onSearchResults={this.handleSearchResults}
                         />
 
 
                         <div
                             style={{
-                                height: 400,
                                 marginTop: "20px"
                             }}
                         >
 
-                            <DataGrid
+                            <Typography
+                                variant="subtitle1"
+                                style={{
+                                    fontWeight: 600,
+                                    marginBottom: "10px"
+                                }}
+                            >
+                                Supplier List
+                            </Typography>
 
-                                rows={
-                                    this.state
-                                        .searchResults
-                                }
 
-                                columns={
-                                    columns
-                                }
+                            <div
+                                style={{
+                                    height: 400,
+                                    width: "100%"
+                                }}
+                            >
 
-                                getRowId={
-                                    (row) =>
-                                        row.partyCode
-                                }
+                                <DataGrid
+                                    rows={this.state.searchResults}
+                                    columns={columns}
+                                    getRowId={(row) => row.partyCode}
+                                    pageSizeOptions={[5, 10, 20]}
+                                    disableRowSelectionOnClick
+                                    loading={this.state.loading}
+                                />
 
-                                pageSizeOptions={[
-                                    5,
-                                    10,
-                                    20
-                                ]}
-                            />
+                            </div>
 
                         </div>
 
                     </DialogContent>
 
+
+                    <DialogActions>
+
+                        <Button onClick={this.closeSupplierSearch}>
+                            Close
+                        </Button>
+
+                    </DialogActions>
+
                 </Dialog>
 
 
-                <div className="purchase-button-row">
+                {/* NAVIGATION */}
+
+                <div
+                    style={{
+                        marginTop: "25px",
+                        display: "flex",
+                        justifyContent: "space-between"
+                    }}
+                >
 
                     <Button
                         variant="outlined"
-                        onClick={
-                            this.props.previousStep
-                        }
+                        onClick={this.props.previousStep}
                     >
                         Back
                     </Button>
@@ -430,18 +614,44 @@ class PurchaseSupplierPage extends React.Component {
 
                     <Button
                         variant="contained"
-                        onClick={
-                            this.handleNext
-                        }
+                        onClick={this.handleNext}
                     >
                         Next
                     </Button>
 
                 </div>
 
+
+                {/* SNACKBAR */}
+
+                <Snackbar
+                    open={this.state.snackbarOpen}
+                    autoHideDuration={4000}
+                    onClose={this.closeSnackbar}
+                    anchorOrigin={{
+                        vertical: "top",
+                        horizontal: "center"
+                    }}
+                >
+
+                    <Alert
+                        onClose={this.closeSnackbar}
+                        severity={this.state.snackbarSeverity}
+                        variant="filled"
+                        sx={{ width: "100%" }}
+                    >
+                        {this.state.snackbarMessage}
+                    </Alert>
+
+                </Snackbar>
+
             </div>
+
         );
+
     }
+
 }
+
 
 export default PurchaseSupplierPage;
